@@ -1,0 +1,28 @@
+#!/bin/bash
+# OpenGrader macOS / Linux Launcher
+set -e
+
+DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" >/dev/null 2>&1 && pwd )"
+
+pick_python() {
+  for candidate in python3 python uv; do
+    if [ "$candidate" = "uv" ] && command -v uv >/dev/null 2>&1; then
+      echo "uv run python"
+      return 0
+    fi
+    if command -v "$candidate" >/dev/null 2>&1 \
+      && "$candidate" -c "import sys; raise SystemExit(0 if sys.version_info >= (3, 8) else 1)" >/dev/null 2>&1; then
+      echo "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+PYTHON_CMD="$(pick_python)" || {
+  echo "❌ Error: No working Python 3.8+ or uv found on PATH." >&2
+  echo "Please install Python from https://www.python.org/ or uv from https://astral.sh/uv" >&2
+  exit 1
+}
+
+exec $PYTHON_CMD "$DIR/grade.py" "$@"

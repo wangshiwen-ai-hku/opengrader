@@ -1,0 +1,270 @@
+import os
+import json
+import time
+from typing import Dict, Any, List, Optional, Tuple
+from pathlib import Path
+from .. import config
+from .pricing import estimate_submission_cost, MODEL_PRICING
+from .providers.base import BaseAIProvider
+from .providers.gemini import GeminiProvider
+from .providers.openai_provider import OpenAIProvider
+from .providers.claude import ClaudeProvider
+from .providers.compatible import CompatibleProvider
+
+_cached_q_images: Optional[List[bytes]] = None
+_cached_sol_images: Optional[List[bytes]] = None
+
+def get_provider(model_name: Optional[str] = None) -> BaseAIProvider:
+    if not model_name:
+        model_name = getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
+    
+    m_lower = model_name.lower()
+    if "gemini" in m_lower:
+        return GeminiProvider(model_name=model_name)
+    elif "gpt" in m_lower or "o1" in m_lower or "o3" in m_lower:
+        return OpenAIProvider(model_name=model_name)
+    elif "claude" in m_lower:
+        return ClaudeProvider(model_name=model_name)
+    elif "glm" in m_lower:
+        return CompatibleProvider(model_name=model_name, provider_type="zhipu")
+    elif "moonshot" in m_lower or "kimi" in m_lower:
+        return CompatibleProvider(model_name=model_name, provider_type="moonshot")
+    elif "deepseek" in m_lower:
+        return CompatibleProvider(model_name=model_name, provider_type="deepseek")
+    else:
+        return CompatibleProvider(model_name=model_name, provider_type="custom")
+
+def render_page_safe_jpgs(page, max_dim: int = 1600) -> List[bytes]:
+    import pymupdf
+    rect = page.rect
+    w, h = rect.width, rect.height
+    if w <= 0 or h <= 0:
+        return []
+    aspect = h / w
+
+    # Long stitched strip (e.g. continuous smartphone scan)
+    if aspect > 2.5:
+        slices = []
+        slice_height = w * 1.414  # standard A4 aspect
+        y = 0.0
+        while y < h:
+            clip = pymupdf.Rect(0, y, w, min(y + slice_height, h))
+            scale = min(max_dim / slice_height, 1.8)
+            mat = pymupdf.Matrix(scale, scale)
+            pix = page.get_pixmap(matrix=mat, clip=clip, alpha=False)
+            slices.append(pix.tobytes("jpg"))
+            y += slice_height
+        return slices
+    else:
+        scale = min(max_dim / max(w, h), 1.8)
+        mat = pymupdf.Matrix(scale, scale)
+        pix = page.get_pixmap(matrix=mat, alpha=False)
+        return [pix.tobytes("jpg")]
+
+def get_question_and_solution_images() -> Tuple[List[bytes], List[bytes]]:
+    global _cached_q_images, _cached_sol_images
+    if _cached_q_images is not None and _cached_sol_images is not None:
+        return _cached_q_images, _cached_sol_images
+
+    import pymupdf
+
+    q_imgs = []
+    if config.QUESTIONS_PDF.exists():
+        q_doc = pymupdf.open(str(config.QUESTIONS_PDF))
+        for page in q_doc:
+            q_imgs.extend(render_page_safe_jpgs(page, max_dim=1500))
+        q_doc.close()
+
+    sol_imgs = []
+    if config.SOLUTION_PDF.exists():
+        sol_doc = pymupdf.open(str(config.SOLUTION_PDF))
+        for page in sol_doc:
+            sol_imgs.extend(render_page_safe_jpgs(page, max_dim=1500))
+        sol_doc.close()
+
+    _cached_q_images = q_imgs
+    _cached_sol_images = sol_imgs
+    return q_imgs, sol_imgs
+
+def build_grading_prompt(student_name: str, uni_no: str, page_count: int) -> str:
+    course = getattr(config, "COURSE_NAME", "MATH1009")
+    assignment = getattr(config, "ASSIGNMENT_NAME", "Assignment 1")
+
+    return f"""
+You are an expert university Teaching Assistant grading {course} ({assignment}).
+Student: {student_name} (ID: {uni_no}). Total submitted pages: {page_count}.
+
+TASK & OBJECTIVE GRADING:
+1. Carefully compare the student's handwritten solutions against the provided Question Paper and Official Solution Key.
+2. Check mathematical reasoning, derivations, formula applications, graphs, and final answers.
+3. Be fair and objective:
+   - Apply benefit of the doubt for minor notation slips if the mathematical result and reasoning are solid.
+   - For substantial conceptual errors or incorrect final deductions, mark as PARTIAL or INCORRECT.
+   - For graph questions, check intercepts, shapes, and asymptotes.
+
+GRADING RUBRIC & TIER LADDER:
+- Default start grade is A+ (2.0 pts).
+- Deduct 1 grade tier per substantial error:
+  0 errors: A+ (2.0)
+  1 error:  A  (1.8)
+  2 errors: A- (1.6)
+  3 errors: B+ (1.4)
+  4 errors: B  (1.2)
+  5 errors: B- (1.0)
+  6 errors: C+ (0.8)
+  7 errors: C  (0.6)
+  8 errors: C- (0.4)
+  9+ errors: D+ (0.2)
+  Blank/No work: 0 (0.0)
+
+PAGE CITATIONS:
+- For each question evaluated, cite the EXACT 1-indexed page number in the student's submission (between 1 and {page_count}) where the question is written.
+
+BILINGUAL ERROR BREAKDOWN:
+- For every question where status is PARTIAL, INCORRECT, or MISSING, provide:
+  * 'q': Question ID, e.g. "Q1", "Q2"
+  * 'sub_part': e.g. "Q1(a)"
+  * 'page': 1-indexed page in student's submission (1 to {page_count})
+  * 'title_zh': Concise Chinese summary title
+  * 'detail_zh': Clear Chinese explanation of what is incorrect
+  * 'detail_en': Professional English comment suitable for student feedback stamp
+  * 'deduction_tiers': Number of tiers deducted (usually 1)
+
+Return ONLY a valid JSON object matching this schema:
+{{
+  "suggested_grade": "A+" | "A" | "A-" | "B+" | "B" | "B-" | "C+" | "C" | "C-" | "D+" | "0",
+  "error_count": <integer count of substantial errors>,
+  "confidence": "HIGH" | "MEDIUM" | "LOW",
+  "questions": [
+     {{
+       "q": "Q1",
+       "status": "CORRECT" | "PARTIAL" | "INCORRECT" | "MISSING",
+       "page": <integer 1 to {page_count}>,
+       "note": "Brief note on correctness or error"
+     }}
+  ],
+  "error_list": [
+     {{
+       "q": "Q1",
+       "sub_part": "Q1(a)",
+       "page": <integer 1 to {page_count}>,
+       "title_zh": "中文错误总结",
+       "detail_zh": "详细错误分析说明",
+       "detail_en": "Clear English feedback comment",
+       "deduction_tiers": 1
+     }}
+  ],
+  "summary": "1-2 sentence Chinese explanation of grade",
+  "remark": "Short English remark for student record"
+}}
+"""
+
+def grade_student(
+    student_id: str,
+    model_name: Optional[str] = None,
+    max_retries: int = 3
+) -> Dict[str, Any]:
+    from ..store import store
+    import pymupdf
+
+    s = store.get_by_id(student_id)
+    if not s:
+        raise KeyError(f"Student {student_id} not found")
+
+    if not s["has_submission"] or not s["pdf_filename"]:
+        raise ValueError(f"Student {s['name']} has no submitted PDF")
+
+    pdf_path = store.get_pdf_path(student_id, graded=False)
+    if not pdf_path or not pdf_path.exists():
+        raise FileNotFoundError(f"PDF not found for student {student_id}")
+
+    if not model_name:
+        model_name = getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
+
+    provider = get_provider(model_name)
+    q_imgs, sol_imgs = get_question_and_solution_images()
+
+    doc_st = pymupdf.open(str(pdf_path))
+    page_count = len(doc_st)
+    st_imgs = []
+    for page in doc_st:
+        st_imgs.extend(render_page_safe_jpgs(page, max_dim=1600))
+    doc_st.close()
+
+    prompt = build_grading_prompt(s["name"], str(s.get("uni_no", "")), page_count)
+
+    data = provider.grade_submission(
+        student_info=s,
+        question_images=q_imgs,
+        solution_images=sol_imgs,
+        student_images=st_imgs,
+        prompt=prompt,
+        max_retries=max_retries
+    )
+
+    # Normalize fields
+    if not isinstance(data, dict):
+        raise ValueError("AI output is not a valid JSON dictionary")
+
+    data.setdefault("suggested_grade", "A+")
+    data.setdefault("error_count", 0)
+    data.setdefault("confidence", "HIGH")
+    data.setdefault("summary", "批改完成")
+    data.setdefault("remark", "")
+    data.setdefault("questions", [])
+    data.setdefault("error_list", [])
+    data["model_used"] = model_name
+
+    # Calculate estimated cost
+    cost_info = estimate_submission_cost(
+        model_name=model_name,
+        question_pages=len(q_imgs),
+        solution_pages=len(sol_imgs),
+        student_pages=len(st_imgs)
+    )
+    data["cost_estimate"] = cost_info
+
+    # Save to store
+    store.set_ai_suggestion(student_id, data)
+    return data
+
+def batch_grade_students(
+    limit: Optional[int] = None,
+    force: bool = False,
+    model_name: Optional[str] = None
+):
+    from ..store import store
+    students = store.get_all()
+    candidates = [
+        s for s in students 
+        if s["has_submission"] and (force or not s.get("ai_suggestion"))
+    ]
+
+    if limit and limit > 0:
+        candidates = candidates[:limit]
+
+    total = len(candidates)
+    for i, s in enumerate(candidates):
+        sid = s["id"]
+        try:
+            res = grade_student(sid, model_name=model_name)
+            yield {
+                "current": i + 1,
+                "total": total,
+                "student_id": sid,
+                "name": s["name"],
+                "suggested_grade": res["suggested_grade"],
+                "error_count": res.get("error_count", 0),
+                "summary": res.get("summary", ""),
+                "cost_hkd": res.get("cost_estimate", {}).get("cost_hkd", 0),
+                "status": "success"
+            }
+        except Exception as e:
+            yield {
+                "current": i + 1,
+                "total": total,
+                "student_id": sid,
+                "name": s["name"],
+                "status": "error",
+                "error": str(e)
+            }

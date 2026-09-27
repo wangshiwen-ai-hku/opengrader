@@ -1,0 +1,3285 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>OpenGrader • 通用多模态 AI 极速批改工作台</title>
+  <style>
+    /* Privacy Masking Mode */
+    body.privacy-mode .student-info-card h2,
+    body.privacy-mode .student-info-card .meta-item,
+    body.privacy-mode #studentListTable tbody td:nth-child(2),
+    body.privacy-mode #studentListTable tbody td:nth-child(3),
+    body.privacy-mode #studentListTable tbody td:nth-child(4) {
+      filter: blur(8px) !important;
+      user-select: none !important;
+    }
+    body.privacy-mode .student-privacy-badge {
+      display: inline-block !important;
+    }
+    .student-privacy-badge {
+      display: none;
+      background: rgba(239, 68, 68, 0.2);
+      color: #fca5a5;
+      font-size: 11px;
+      padding: 2px 6px;
+      border-radius: 4px;
+      border: 1px solid rgba(239, 68, 68, 0.4);
+      margin-left: 8px;
+    }
+    :root {
+      --bg-primary: #070b14;
+      --bg-secondary: #131c2e;
+      --bg-tertiary: #1e293b;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0284c7;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --accent-amber: #f59e0b;
+      --accent-purple: #c084fc;
+      --border-color: #334155;
+      --sidebar-width: 66.6%;
+      --sidebar-zoom: 1;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-primary);
+      color: var(--text-main);
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* Top Bar */
+    header {
+      background: var(--bg-secondary);
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 52px;
+      z-index: 20;
+      gap: 12px;
+      white-space: nowrap;
+      flex-wrap: nowrap;
+      user-select: none;
+    }
+
+    .top-controls {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: nowrap;
+    }
+
+    .progress-box {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .confirmed-box {
+      background: rgba(16, 185, 129, 0.08);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+    .ai-prog-box {
+      background: rgba(168, 85, 247, 0.08);
+      border: 1px solid rgba(168, 85, 247, 0.3);
+    }
+
+    .prog-label {
+      font-weight: 600;
+      color: #94a3b8;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .text-green {
+      color: #34d399;
+      font-weight: 700;
+    }
+
+    .text-purple {
+      color: #c084fc;
+      font-weight: 700;
+    }
+
+    .progress-bar-bg {
+      width: 85px;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 4px;
+      overflow: hidden;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .fill-green {
+      height: 100%;
+      background: linear-gradient(90deg, #10b981, #34d399);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .fill-purple {
+      height: 100%;
+      background: linear-gradient(90deg, #8b5cf6, #c084fc);
+      width: 0%;
+      transition: width 0.3s ease;
+    }
+
+    .btn-stop-mini {
+      background: rgba(239, 68, 68, 0.25);
+      border: 1px solid rgba(239, 68, 68, 0.5);
+      color: #fca5a5;
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      cursor: pointer;
+      line-height: 1.3;
+    }
+    .btn-stop-mini:hover {
+      background: rgba(239, 68, 68, 0.45);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-tertiary);
+      color: var(--text-main);
+      border: 1px solid var(--border-color);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      user-select: none;
+      white-space: nowrap;
+    }
+
+    .btn:hover {
+      background: #334155;
+      border-color: #64748b;
+    }
+
+    .btn-primary {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .btn-primary:hover {
+      background: #0369a1;
+    }
+
+    .btn-green {
+      background: #059669;
+      border-color: #10b981;
+      color: #fff;
+    }
+    .btn-green:hover {
+      background: #047857;
+    }
+
+    .btn-purple {
+      background: #7e22ce;
+      border-color: #a855f7;
+      color: #fff;
+    }
+    .btn-purple:hover {
+      background: #6b21a8;
+    }
+
+    .btn-red {
+      background: #b91c1c;
+      border-color: #ef4444;
+      color: #fff;
+    }
+    .btn-red:hover {
+      background: #991b1b;
+    }
+
+    .toggle-switch {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      user-select: none;
+      color: var(--text-muted);
+    }
+    .toggle-switch input {
+      accent-color: var(--accent);
+      cursor: pointer;
+      width: 16px;
+      height: 16px;
+    }
+
+    /* Main Workspace */
+    main {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* Viewer Area */
+    .viewer-area {
+      flex: 1;
+      min-width: 0;
+      background: #040810;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+    }
+
+    .viewer-toolbar {
+      background: rgba(19, 28, 46, 0.98);
+      border-bottom: 1px solid var(--border-color);
+      padding: 8px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 13px;
+      z-index: 10;
+    }
+
+    .toolbar-left, .toolbar-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .layout-toggle {
+      display: flex;
+      background: var(--bg-primary);
+      border-radius: 6px;
+      padding: 2px;
+      border: 1px solid var(--border-color);
+    }
+    .layout-btn {
+      padding: 4px 10px;
+      font-size: 12px;
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    .layout-btn.active {
+      background: #0284c7;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    .tool-btn-group {
+      display: flex;
+      align-items: center;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .tool-btn-group button {
+      background: transparent;
+      border: none;
+      color: var(--text-main);
+      padding: 4px 9px;
+      font-size: 12px;
+      cursor: pointer;
+      border-right: 1px solid var(--border-color);
+    }
+    .tool-btn-group button:last-child {
+      border-right: none;
+    }
+    .tool-btn-group button:hover {
+      background: var(--bg-tertiary);
+    }
+
+    /* Continuous Pages Scroll Area */
+    .pages-scroll-container {
+      flex: 1;
+      min-width: 0;
+      overflow-y: auto;
+      overflow-x: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: safe center;
+      gap: 24px;
+      scroll-behavior: smooth;
+    }
+
+    /* 2-Column Grid Mode. Column size follows the zoomed card, not the pane. */
+    .pages-scroll-container.grid-2col {
+      display: grid;
+      grid-template-columns: repeat(2, max-content);
+      align-items: start;
+      justify-content: safe center;
+      gap: 20px;
+      padding: 20px;
+      width: 100%;
+    }
+
+    /* PAGE CARD - width is the left pane column times the zoom factor */
+    .page-card {
+      position: relative;
+      background: #1e293b;
+      border-radius: 8px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--border-color);
+      width: var(--page-card-width, 100%);
+      max-width: none;
+      flex: none;
+      transition: box-shadow 0.3s, border-color 0.3s;
+    }
+
+    .page-card.highlight-target {
+      border-color: #ef4444 !important;
+      box-shadow: 0 0 25px rgba(239, 68, 68, 0.7) !important;
+      animation: pulseHighlight 2s ease-in-out;
+    }
+
+    @keyframes pulseHighlight {
+      0% { transform: scale(1); }
+      50% { transform: scale(1.02); }
+      100% { transform: scale(1); }
+    }
+
+    .page-header-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.95);
+      padding: 6px 12px;
+      border-top-left-radius: 8px;
+      border-top-right-radius: 8px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--accent);
+    }
+
+    /* PAGE IMAGE - natural full display */
+    .page-img-container {
+      position: relative;
+      width: 100%;
+      background: #fff;
+      border-bottom-left-radius: 8px;
+      border-bottom-right-radius: 8px;
+      overflow: hidden;
+      cursor: crosshair;
+    }
+
+    .page-img {
+      display: block;
+      width: 100%;
+      height: auto;
+      background: #fff;
+    }
+
+    /* Visual Annotations Layer on Page */
+    .annotation-marker {
+      position: absolute;
+      box-sizing: border-box;
+      width: max-content;
+      max-width: min(calc(292 * var(--pt, 1px)), calc(100% - 24 * var(--pt, 1px)));
+      padding: calc(5 * var(--pt, 1px)) calc(6 * var(--pt, 1px));
+      border-radius: 0;
+      border-style: solid;
+      border-width: calc(1.5 * var(--pt, 1px));
+      font-family: Helvetica, Arial, SimSun, "Songti SC", "Noto Serif SC", serif;
+      font-weight: 400;
+      line-height: 1.35;
+      white-space: normal;
+      word-break: break-word;
+      z-index: 10;
+      user-select: none;
+      cursor: grab;
+      animation: popIn 0.15s ease-out;
+    }
+    .annotation-marker.dragging {
+      cursor: grabbing;
+      z-index: 30;
+    }
+    .annotation-marker span:first-child {
+      white-space: normal;
+      word-break: break-word;
+    }
+    @keyframes popIn {
+      from { opacity: 0; }
+      to { opacity: 1; }
+    }
+    .marker-error {
+      font-size: calc(10 * var(--pt, 1px));
+      background: rgb(255, 240, 240);
+      color: rgb(179, 20, 20);
+      border-color: rgb(217, 38, 38);
+    }
+    .marker-correct {
+      font-size: calc(11 * var(--pt, 1px));
+      background: rgb(240, 255, 240);
+      color: rgb(13, 115, 46);
+      border-color: rgb(26, 166, 77);
+    }
+    .marker-del-btn {
+      position: absolute;
+      top: 0;
+      right: 0;
+      cursor: pointer;
+      opacity: 0;
+      padding: 0 2px;
+      line-height: 1;
+    }
+    .annotation-marker:hover .marker-del-btn,
+    .annotation-marker.dragging .marker-del-btn {
+      opacity: 0.85;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      padding: 60px 20px;
+      max-width: 480px;
+    }
+    .empty-icon {
+      font-size: 52px;
+      margin-bottom: 16px;
+    }
+
+    /* Resizer Bar between Viewer and Sidebar */
+    .resizer-bar {
+      width: 10px;
+      margin: 0 -5px;
+      cursor: col-resize;
+      background: transparent;
+      position: relative;
+      z-index: 15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      user-select: none;
+      transition: background 0.15s;
+    }
+    .resizer-bar:hover,
+    .resizer-bar.dragging {
+      background: rgba(56, 189, 248, 0.25);
+    }
+    .resizer-handle {
+      width: 4px;
+      height: 52px;
+      border-radius: 4px;
+      background: var(--border-color);
+      transition: all 0.15s ease;
+    }
+    .resizer-bar:hover .resizer-handle,
+    .resizer-bar.dragging .resizer-handle {
+      background: var(--accent);
+      height: 80px;
+      box-shadow: 0 0 12px rgba(56, 189, 248, 0.8);
+    }
+
+    /* Right Sidebar (Default 2/3 width, Resizable & Scalable) */
+    .sidebar {
+      width: var(--sidebar-width, 66.6%);
+      min-width: 380px;
+      max-width: calc(100% - 280px);
+      flex-shrink: 0;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      z-index: 10;
+      position: relative;
+      transition: width 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .sidebar.resizing {
+      transition: none !important;
+      user-select: none;
+    }
+    .sidebar-inner-zoom {
+      zoom: var(--sidebar-zoom, 1);
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+    }
+
+    /* Sidebar Top Control Bar (Ratio Presets & Font Zoom) */
+    .sidebar-top-bar {
+      background: rgba(10, 16, 28, 0.95);
+      border-bottom: 1px solid var(--border-color);
+      padding: 6px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      user-select: none;
+    }
+    .sidebar-top-group {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .sidebar-top-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+    .ratio-btn-group, .zoom-btn-group {
+      display: flex;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .ratio-btn, .zoom-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-muted);
+      padding: 3px 8px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border-right: 1px solid var(--border-color);
+      transition: all 0.15s ease;
+    }
+    .ratio-btn:last-child, .zoom-btn:last-child {
+      border-right: none;
+    }
+    .ratio-btn:hover, .zoom-btn:hover {
+      color: #fff;
+      background: var(--bg-tertiary);
+    }
+    .ratio-btn.active {
+      background: #0284c7;
+      color: #fff;
+      font-weight: 700;
+    }
+
+    .student-card {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      background: rgba(15, 23, 42, 0.45);
+    }
+
+    .student-name {
+      font-size: 22px;
+      font-weight: 700;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .student-meta {
+      font-size: 14px;
+      color: var(--text-muted);
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .current-grade-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 5px 12px;
+      border-radius: 6px;
+      margin-top: 10px;
+    }
+    .grade-badge-active {
+      background: rgba(16, 185, 129, 0.2);
+      color: var(--accent-green);
+      border: 1px solid var(--accent-green);
+    }
+    .grade-badge-none {
+      background: rgba(148, 163, 184, 0.1);
+      color: var(--text-muted);
+      border: 1px solid var(--border-color);
+    }
+
+    /* AI Assistant Card - Spacious & Premium */
+    .ai-card {
+      background: rgba(76, 29, 149, 0.22);
+      border: 1px solid rgba(168, 85, 247, 0.4);
+      border-radius: 10px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+    }
+
+    .ai-card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+
+    .ai-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: #e9d5ff;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ai-result-box {
+      background: rgba(15, 23, 42, 0.65);
+      border-radius: 8px;
+      padding: 12px;
+      font-size: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border: 1px solid rgba(168, 85, 247, 0.25);
+    }
+
+    .ai-top-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .ai-suggested-grade {
+      font-size: 21px;
+      font-weight: 800;
+      color: #38bdf8;
+    }
+
+    .ai-badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 5px;
+      background: rgba(56, 189, 248, 0.2);
+      color: #38bdf8;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+    }
+
+    .ai-questions-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+      gap: 8px;
+    }
+
+    .ai-q-pill {
+      padding: 8px 10px;
+      border-radius: 8px;
+      font-size: 13px;
+      text-align: center;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .ai-q-pill:hover {
+      transform: translateY(-2px);
+      filter: brightness(1.25);
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+    }
+    .ai-q-page {
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 2px 7px;
+      border-radius: 4px;
+      letter-spacing: -0.2px;
+    }
+    .ai-q-correct {
+      background: rgba(16, 185, 129, 0.2);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.4);
+    }
+    .ai-q-partial {
+      background: rgba(245, 158, 11, 0.25);
+      color: #fbbf24;
+      border: 1px solid rgba(245, 158, 11, 0.5);
+    }
+    .ai-q-incorrect {
+      background: rgba(239, 68, 68, 0.25);
+      color: #f87171;
+      border: 1px solid rgba(239, 68, 68, 0.5);
+    }
+
+    .page-header-q-tags {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-left: 8px;
+    }
+    .page-q-tag {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      line-height: 1.3;
+      user-select: none;
+      letter-spacing: 0.2px;
+    }
+    .page-q-tag-correct {
+      background: rgba(16, 185, 129, 0.25);
+      color: #34d399;
+      border: 1px solid rgba(16, 185, 129, 0.5);
+    }
+    .page-q-tag-partial {
+      background: rgba(245, 158, 11, 0.3);
+      color: #fcd34d;
+      border: 1px solid rgba(245, 158, 11, 0.6);
+    }
+    .page-q-tag-incorrect {
+      background: rgba(239, 68, 68, 0.3);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.6);
+    }
+
+    .ai-summary-text {
+      color: #cbd5e1;
+      line-height: 1.5;
+      font-size: 13px;
+      background: rgba(0,0,0,0.3);
+      padding: 8px 12px;
+      border-radius: 6px;
+    }
+
+    /* Standardized Error Breakdown (Enhanced Reading) */
+    .ai-error-list-section {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-top: 6px;
+    }
+    .ai-error-header {
+      font-size: 14px;
+      font-weight: 800;
+      color: #f87171;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      padding: 2px 0;
+    }
+    .ai-error-card {
+      background: rgba(239, 68, 68, 0.08);
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+    }
+    .ai-error-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .ai-error-tag {
+      background: rgba(239, 68, 68, 0.25);
+      color: #fca5a5;
+      font-size: 13px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      transition: background 0.15s;
+    }
+    .ai-error-tag:hover {
+      background: rgba(239, 68, 68, 0.45);
+    }
+    .ai-error-zh {
+      font-size: 14px;
+      color: #f8fafc;
+      line-height: 1.6;
+    }
+    .ai-error-en {
+      font-size: 13.5px;
+      color: #cbd5e1;
+      background: rgba(0, 0, 0, 0.45);
+      padding: 8px 12px;
+      border-radius: 6px;
+      border-left: 3px solid #38bdf8;
+      line-height: 1.55;
+    }
+    .ai-error-actions {
+      display: flex;
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .ai-error-btn-stamp {
+      background: #0284c7;
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 6px 14px;
+      font-size: 12.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      transition: background 0.15s;
+    }
+    .ai-error-btn-stamp:hover {
+      background: #0369a1;
+    }
+    .ai-stamp-bar {
+      display: flex;
+      flex: 0 0 auto;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 16px 12px;
+      background: #0c2340;
+      border-bottom: 1px solid #38bdf8;
+      max-height: 40vh;
+      overflow: auto;
+    }
+    .ai-stamp-bar[hidden] {
+      display: none;
+    }
+    .ai-stamp-bar textarea {
+      width: 100%;
+      min-height: 72px;
+      resize: vertical;
+      background: #0b1220;
+      color: #fff;
+      border: 1px solid #334155;
+      border-radius: 6px;
+      padding: 8px 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      font-family: inherit;
+    }
+    .ai-stamp-bar-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .pages-scroll-container.placing .page-img-container {
+      outline: 2px solid rgba(56, 189, 248, 0.55);
+      outline-offset: -2px;
+    }
+    .audit-summary {
+      padding: 8px 20px;
+      font-size: 12.5px;
+      color: #cbd5e1;
+      background: rgba(15, 23, 42, 0.35);
+      border-bottom: 1px solid var(--border-color);
+    }
+    .ai-no-error-badge {
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      color: #34d399;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 10px 14px;
+      border-radius: 8px;
+      text-align: center;
+    }
+
+    .ai-btn-apply {
+      width: 100%;
+      background: linear-gradient(135deg, #7e22ce, #9333ea);
+      border: none;
+      color: #fff;
+      font-weight: 700;
+      font-size: 13px;
+      padding: 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.15s;
+    }
+    .ai-btn-apply:hover {
+      opacity: 0.9;
+    }
+
+    /* Marking Tool Banner */
+    .annotation-tools-bar {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 14px;
+      padding: 8px 12px;
+      background: rgba(15, 23, 42, 0.5);
+      border-radius: 8px;
+      border: 1px solid var(--border-color);
+      font-size: 13px;
+    }
+    .tool-chip {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border-color);
+      background: var(--bg-tertiary);
+      color: var(--text-main);
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 600;
+      transition: all 0.15s ease;
+    }
+    .tool-chip.active {
+      background: #0284c7;
+      border-color: #38bdf8;
+      color: #fff;
+    }
+
+    /* Grade Action Grid - Adaptive Columns */
+    .grading-section {
+      padding: 18px 20px;
+      flex: 1;
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .grade-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(115px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .grade-btn {
+      background: var(--bg-tertiary);
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      padding: 10px 8px;
+      color: #fff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      transition: all 0.15s ease;
+      position: relative;
+    }
+
+    .grade-btn:hover {
+      background: #475569;
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .grade-btn.selected {
+      background: #0284c7;
+      border-color: #38bdf8;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.45);
+    }
+
+    .grade-key {
+      position: absolute;
+      top: 4px;
+      left: 6px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent);
+      opacity: 0.85;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      padding: 1px 4px;
+      border-radius: 3px;
+    }
+
+    .grade-label {
+      font-size: 20px;
+      font-weight: 800;
+    }
+
+    .grade-pts {
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .grade-btn.selected .grade-pts {
+      color: #e0f2fe;
+    }
+
+    .zero-btn {
+      grid-column: 1 / -1;
+      background: rgba(239, 68, 68, 0.15);
+      border-color: rgba(239, 68, 68, 0.4);
+      color: #fca5a5;
+      padding: 10px;
+    }
+    .zero-btn:hover {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: #ef4444;
+    }
+    .zero-btn.selected {
+      background: #dc2626;
+      color: #fff;
+    }
+
+    /* Rubric Rule Note */
+    .rubric-hint {
+      background: rgba(15, 23, 42, 0.6);
+      border-left: 3px solid var(--accent-amber);
+      padding: 10px 14px;
+      border-radius: 6px;
+      font-size: 13px;
+      line-height: 1.55;
+      color: #cbd5e1;
+      margin-bottom: 14px;
+    }
+    .rubric-hint strong {
+      color: var(--accent-amber);
+    }
+
+    /* Remark Input */
+    .remark-box {
+      margin-bottom: 16px;
+    }
+    .remark-box input {
+      width: 100%;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 10px 14px;
+      color: #fff;
+      font-size: 14px;
+    }
+    .remark-box input:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+
+    /* Navigation Footer */
+    .nav-footer {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border-color);
+      display: flex;
+      gap: 10px;
+      background: var(--bg-secondary);
+    }
+    .nav-footer .btn {
+      flex: 1;
+      justify-content: center;
+      padding: 9px;
+      font-size: 14px;
+    }
+
+    /* Solution Modal Drawer */
+    .drawer-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(3px);
+      z-index: 100;
+      display: none;
+    }
+    .drawer-overlay.active {
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer-content {
+      width: 680px;
+      max-width: 90vw;
+      height: 100%;
+      background: var(--bg-secondary);
+      border-left: 1px solid var(--border-color);
+      display: flex;
+      flex-direction: column;
+      animation: slideIn 0.25s ease-out;
+    }
+    @keyframes slideIn {
+      from { transform: translateX(100%); }
+      to { transform: translateX(0); }
+    }
+    .drawer-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+    }
+    .drawer-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      background: #040810;
+    }
+
+    /* Student List Modal */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      background: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+    .modal-overlay.active {
+      display: flex;
+    }
+    .modal-box {
+      width: 960px;
+      max-height: 85vh;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      overflow: hidden;
+    }
+    .modal-header {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-search {
+      padding: 12px 20px;
+      border-bottom: 1px solid var(--border-color);
+      display: flex;
+      gap: 10px;
+      background: rgba(15, 23, 42, 0.5);
+    }
+    .modal-search input {
+      flex: 1;
+      background: var(--bg-primary);
+      border: 1px solid var(--border-color);
+      padding: 8px 12px;
+      border-radius: 6px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .modal-search select {
+      background: var(--bg-primary);
+      color: #fff;
+      border: 1px solid var(--border-color);
+      border-radius: 6px;
+      padding: 0 10px;
+      font-size: 13px;
+    }
+    .modal-list {
+      flex: 1;
+      overflow-y: auto;
+      max-height: 55vh;
+    }
+    .modal-item {
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+      cursor: pointer;
+    }
+    .modal-item:hover {
+      background: #334155;
+    }
+    .modal-item.active {
+      background: #0284c7;
+      color: #fff;
+    }
+
+    /* Confirm / Batch Modal */
+    .confirm-box {
+      width: 480px;
+      background: var(--bg-secondary);
+      border: 1px solid var(--border-color);
+      border-radius: 10px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+    }
+
+    /* Toast Notification */
+    .toast-box {
+      position: fixed;
+      bottom: 24px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #0284c7;
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      font-size: 14px;
+      font-weight: 600;
+      line-height: 1.45;
+      max-width: min(560px, calc(100vw - 32px));
+      text-align: center;
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.25s ease;
+    }
+    .toast-box.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(-10px);
+    }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 14px;
+      height: 14px;
+      border: 2px solid rgba(255,255,255,0.3);
+      border-radius: 50%;
+      border-top-color: #fff;
+      animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Header: Removed front title, added Dual Progress Bars (Confirmed & AI Pre-grade) -->
+  <header>
+    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;">
+      <!-- Progress 1: Confirmed by teacher -->
+      <div class="progress-box confirmed-box" title="这里只统计已经有分数的人数。批注 PDF 是否写好，打开学生名单看每一行，或点「重新统计」。">
+        <span class="prog-label">✅ 已确认:</span>
+        <div class="progress-bar-bg">
+          <div id="progFill" class="progress-bar-fill fill-green"></div>
+        </div>
+        <strong id="progText" class="text-green">0 / 436 (0%)</strong>
+      </div>
+
+      <!-- Progress 2: Background AI pre-graded -->
+      <div class="progress-box ai-prog-box" title="后台 Gemini 3.5 Flash 预判总进度">
+        <span class="prog-label">🤖 AI预批:</span>
+        <div class="progress-bar-bg">
+          <div id="aiProgFill" class="progress-bar-fill fill-purple"></div>
+        </div>
+        <strong id="aiProgText" class="text-purple">0 / 436 (0%)</strong>
+
+        <!-- Live background status indicator when actively running -->
+        <div id="aiRunningPill" style="display:none; align-items:center; gap:6px; margin-left:4px;">
+          <span class="spinner" style="border-top-color:#c084fc; width:10px; height:10px;"></span>
+          <span id="aiRunningCurrent" style="font-size:11px; color:#c7d2fe; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button onclick="stopBatchAi()" class="btn-stop-mini" title="停止后台AI预批">⏹ 停止</button>
+          <button onclick="resetBatchAi()" class="btn-stop-mini" style="background:rgba(239,68,68,0.25);color:#fca5a5;border:1px solid rgba(239,68,68,0.5);" title="卡住时点击强制复位状态">⚡复位</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="top-controls">
+      <label class="toggle-switch" title="评分后自动切换至下一位学生 (延迟0.25s)">
+        <input type="checkbox" id="autoAdvanceToggle" checked>
+        <span>⚡ 自动下一位</span>
+      </label>
+
+      <button class="btn btn-purple" onclick="openBatchAiModal()" title="后台异步调用 Gemini 3.5 Flash 预判作业，不阻塞界面操作">
+        <span>🚀 批量 AI 预评分</span>
+      </button>
+
+      <button class="btn btn-red" onclick="confirmAutoZero()" title="将所有未提交作业的学生标记为 0 分 (缺交)">
+        <span>❌ 标记缺交0分</span>
+      </button>
+
+      <button class="btn btn-green" id="syncExcelBtn" onclick="syncToExcel()" title="将成绩安全写入 Excel (Sheet 'Assignment Score')">
+        <span>💾 同步到 Excel</span>
+      </button>
+
+      <button class="btn" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);" onclick="openPricingModal()" title="查看多模态AI计费对比与各模型成本估算">
+        <span>💰 计费预估</span>
+      </button>
+
+      <button class="btn" id="privacyToggleBtn" onclick="togglePrivacyMode()" title="开启/关闭学生个人隐私信息打码（演示、录屏防泄露）">
+        <span id="privacyBtnIcon">🔒</span> <span id="privacyBtnText">隐私模式</span>
+      </button>
+
+      <button class="btn" onclick="openSolutionDrawer()">
+        <span>📖 标准答案</span>
+      </button>
+
+      <button class="btn" onclick="openStudentListModal()">
+        <span>👥 学生列表</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Body -->
+  <main>
+    <!-- Left Area: PDF Pages (Continuous Flow, Never Clipped!) -->
+    <div class="viewer-area">
+      <div class="viewer-toolbar">
+        <div class="toolbar-left">
+          <span style="font-weight: 600;" id="pageCountLabel">共 0 页作业</span>
+          <span style="color: var(--text-muted); font-size: 11px;">(全页完整显示 • 滚轮向下通读)</span>
+        </div>
+
+        <div class="toolbar-right">
+          <!-- Zoom Controls -->
+          <div class="tool-btn-group">
+            <button onclick="changeZoom(-0.15)" title="缩小 (-)">🔍 -</button>
+            <button onclick="resetZoom()" id="zoomLevelLabel" title="恢复默认">100%</button>
+            <button onclick="changeZoom(0.15)" title="放大 (+)">🔍 +</button>
+          </div>
+
+          <!-- Rotate Control (Server-side rendering, perfectly resized!) -->
+          <button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="rotatePages()" title="旋转 90° (专治横向拍照作业)">
+            <span id="rotateLabel">🔄 旋转 90°</span>
+          </button>
+
+          <!-- Stamped preview toggle -->
+          <label class="toggle-switch" style="font-size: 12px;" title="显示已经保存的批注 PDF。还没生成时左边只给出提示，不会打开原件。">
+            <input type="checkbox" id="previewStampedToggle" checked onchange="reloadCurrentPages()">
+            <span>已批改视图</span>
+          </label>
+
+          <!-- Layout toggle -->
+          <div class="layout-toggle">
+            <button class="layout-btn" id="btnLayoutSingle" onclick="setLayout('single')">单列长图</button>
+            <button class="layout-btn active" id="btnLayoutGrid" onclick="setLayout('grid')">双列并排</button>
+          </div>
+
+          <!-- Open Raw PDF -->
+          <button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="openRawPdf()">
+            <span>打开原PDF</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="aiStampBar" class="ai-stamp-bar" hidden>
+        <div class="ai-stamp-bar-row">
+          <strong style="font-size: 13px;">放置 AI 批注：先改下面的英文，再点击作业页面上的位置</strong>
+          <button class="btn" style="padding: 4px 10px; font-size: 12px;" onclick="cancelAiStamp()">取消 (Esc)</button>
+        </div>
+        <textarea id="aiStampText" placeholder="批注会按这里的文字写到 PDF 上"></textarea>
+        <div id="aiStampMeta" style="font-size: 12px; color: #7dd3fc;"></div>
+      </div>
+
+      <!-- Pages Container (Scrollable, full page height!) -->
+      <div class="pages-scroll-container grid-2col" id="pagesContainer">
+        <!-- Rendered full pages will be injected here -->
+      </div>
+    </div>
+
+    <!-- Split Resizer Bar -->
+    <div class="resizer-bar" id="resizerBar" title="左右拖拽调节面板宽度 | 双击重置为 2/3 面板">
+      <div class="resizer-handle"></div>
+    </div>
+
+    <!-- Right Sidebar: Grading Control -->
+    <div class="sidebar">
+      <div class="sidebar-inner-zoom" id="sidebarInnerZoom">
+        <!-- Sidebar Control Bar: Width Presets & Font Zoom -->
+        <div class="sidebar-top-bar">
+          <div class="sidebar-top-group">
+            <span class="sidebar-top-label">面板占比:</span>
+            <div class="ratio-btn-group">
+              <button class="ratio-btn" onclick="setSidebarRatio(0.333)" id="btnRatio33" title="窄面板 (1/3)">1/3</button>
+              <button class="ratio-btn" onclick="setSidebarRatio(0.50)" id="btnRatio50" title="对半平分 (1/2)">1/2</button>
+              <button class="ratio-btn active" onclick="setSidebarRatio(0.666)" id="btnRatio67" title="默认大面板 (2/3)">2/3</button>
+            </div>
+          </div>
+          <div class="sidebar-top-group">
+            <span class="sidebar-top-label">面板字号:</span>
+            <div class="zoom-btn-group">
+              <button class="zoom-btn" onclick="changeSidebarZoom(-0.1)" title="缩小字号 (A-)">A-</button>
+              <button class="zoom-btn" onclick="resetSidebarZoom()" id="sidebarZoomLabel" title="重置字号">100%</button>
+              <button class="zoom-btn" onclick="changeSidebarZoom(0.1)" title="放大字号 (A+)">A+</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="student-card">
+          <div class="student-name">
+            <span id="stName">加载中...</span>
+            <span id="stNo" style="font-size: 16px; color: var(--accent); font-weight: 700;">#1</span>
+          </div>
+        <div class="student-meta">
+          <div>学号: <span id="stUniNo" style="color: #fff; font-weight: 500;">-</span> • 班级: <span id="stSubclass">-</span></div>
+          <div>邮箱: <span id="stEmail">-</span></div>
+        </div>
+        <div id="stGradeBadgeContainer" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+          <div class="current-grade-badge grade-badge-none" id="stGradeBadge">未评级</div>
+          <button class="btn" id="btnRegrade" style="padding: 4px 10px; font-size: 12px; display: none;" onclick="startRegrade()" title="打开未盖章原件。选好等级后，会用原件重新生成批注 PDF">重新批改此份</button>
+        </div>
+      </div>
+
+      <div class="grading-section">
+        <!-- Universal Multimodal AI Card -->
+        <div class="ai-card">
+          <div class="ai-card-header" style="flex-wrap: wrap; gap: 8px;">
+            <div class="ai-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <span>🤖 多模态 AI 智能判卷</span>
+              <select id="aiModelSelect" class="form-select-sm" style="background: rgba(30, 41, 59, 0.95); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;" onchange="updateModelPricingHint()">
+                <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (推荐 • 极速)</option>
+                <option value="gemini-1.5-pro">Gemini 1.5 Pro (强逻辑)</option>
+                <option value="gemini-2.0-flash">Gemini 2.0 Flash (下一代极速)</option>
+                <option value="gpt-4o-mini">OpenAI GPT-4o-mini (~0.014 HKD)</option>
+                <option value="gpt-4o">OpenAI GPT-4o (旗舰全能)</option>
+                <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet (学术推理标杆)</option>
+                <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku (轻量高性价比)</option>
+                <option value="glm-4v-plus">智谱 GLM-4V-Plus (国内直连)</option>
+                <option value="moonshot-v1-8k-vision-preview">Kimi Vision (国内直连)</option>
+                <option value="deepseek-chat">DeepSeek-V3 (多模态路由)</option>
+              </select>
+              <span id="modelPriceTag" style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估: ~1.0 HKD/份</span>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn" style="padding: 5px 10px; font-size: 12.5px; background: rgba(255,255,255,0.06);" onclick="clearCurrentAiSuggestion()" title="清除当前学生的AI建议缓存">
+                <span>🧹 清除缓存</span>
+              </button>
+              <button class="btn btn-purple" id="btnRunAi" style="padding: 5px 12px; font-size: 12.5px;" onclick="triggerAiGrading()">
+                <span id="aiBtnText">⚡ AI 分析此份 (A)</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="aiResultArea">
+            <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
+              点击「AI 分析」将调用选中的多模态大模型智能比对标准答案与学生卷面，并在下方标出错题所在页码。点击题目标签可<b>瞬间直达</b>对应页面！
+            </div>
+          </div>
+        </div>
+
+        <!-- Annotation Tools Bar -->
+        <div class="annotation-tools-bar">
+          <span style="color: var(--text-muted); font-weight: 600;">页面批注工具:</span>
+          <button class="tool-chip active" id="toolError" onclick="setActiveTool('error')">❌ 错题标记</button>
+          <button class="tool-chip" id="toolCorrect" onclick="setActiveTool('correct')">✔️ 正确标记</button>
+          <button class="btn" style="padding: 4px 10px; font-size: 12px; margin-left: auto;" onclick="clearAnnotations()">清空本页标记</button>
+        </div>
+
+        <div class="section-title">
+          <span>手动快捷打分 (按键 1~0 / X)</span>
+          <span style="font-size: 12px; color: var(--accent); font-weight: 600;">单键录入</span>
+        </div>
+
+        <!-- Grade Buttons -->
+        <div class="grade-grid">
+          <button class="grade-btn" data-grade="A+" onclick="selectGrade('A+')">
+            <span class="grade-key">1</span>
+            <span class="grade-label">A+</span>
+            <span class="grade-pts">2.0 分</span>
+          </button>
+          <button class="grade-btn" data-grade="A" onclick="selectGrade('A')">
+            <span class="grade-key">2</span>
+            <span class="grade-label">A</span>
+            <span class="grade-pts">1.8 分</span>
+          </button>
+          <button class="grade-btn" data-grade="A-" onclick="selectGrade('A-')">
+            <span class="grade-key">3</span>
+            <span class="grade-label">A-</span>
+            <span class="grade-pts">1.6 分</span>
+          </button>
+          <button class="grade-btn" data-grade="B+" onclick="selectGrade('B+')">
+            <span class="grade-key">4</span>
+            <span class="grade-label">B+</span>
+            <span class="grade-pts">1.4 分</span>
+          </button>
+          <button class="grade-btn" data-grade="B" onclick="selectGrade('B')">
+            <span class="grade-key">5</span>
+            <span class="grade-label">B</span>
+            <span class="grade-pts">1.2 分</span>
+          </button>
+          <button class="grade-btn" data-grade="B-" onclick="selectGrade('B-')">
+            <span class="grade-key">6</span>
+            <span class="grade-label">B-</span>
+            <span class="grade-pts">1.0 分</span>
+          </button>
+          <button class="grade-btn" data-grade="C+" onclick="selectGrade('C+')">
+            <span class="grade-key">7</span>
+            <span class="grade-label">C+</span>
+            <span class="grade-pts">0.8 分</span>
+          </button>
+          <button class="grade-btn" data-grade="C" onclick="selectGrade('C')">
+            <span class="grade-key">8</span>
+            <span class="grade-label">C</span>
+            <span class="grade-pts">0.6 分</span>
+          </button>
+          <button class="grade-btn" data-grade="C-" onclick="selectGrade('C-')">
+            <span class="grade-key">9</span>
+            <span class="grade-label">C-</span>
+            <span class="grade-pts">0.4 分</span>
+          </button>
+          <button class="grade-btn" data-grade="D+" onclick="selectGrade('D+')">
+            <span class="grade-key">0</span>
+            <span class="grade-label">D+</span>
+            <span class="grade-pts">0.2 分</span>
+          </button>
+          <button class="grade-btn zero-btn" data-grade="0" onclick="selectGrade('0')">
+            <span class="grade-key">X</span>
+            <span class="grade-label">0 分 / 未提交</span>
+            <span class="grade-pts">0.0 分</span>
+          </button>
+        </div>
+
+        <div class="rubric-hint">
+          <strong>💡 评分准则：</strong>多给分原则；错 1 处降 1 级（A+ → A → A- → B+ ...）。打分后自动在 PDF 第 1 页盖章并保存批注副本到学生文件夹。
+        </div>
+
+        <div class="remark-box">
+          <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">评语 / 扣分备注 (回车保存):</label>
+          <input type="text" id="remarkInput" placeholder="如: Q5(b)绘图笔误..." onchange="updateRemark()">
+        </div>
+      </div>
+
+      <!-- Navigation Footer -->
+      <div class="nav-footer">
+        <button class="btn" onclick="prevStudent()" title="快捷键: [ 或 ←">
+          <span>◀ 上一位 ([)</span>
+        </button>
+        <button class="btn btn-primary" onclick="nextStudent()" title="快捷键: ] 或 →">
+          <span>下一位 (]) ▶</span>
+        </button>
+      </div>
+      </div><!-- end sidebar-inner-zoom -->
+    </div>
+  </main>
+
+  <!-- Solution Key Drawer -->
+  <div class="drawer-overlay" id="solutionDrawer" onclick="closeSolutionDrawer(event)">
+    <div class="drawer-content">
+      <div class="drawer-header">
+        <span>📖 Assignment 1 标准解答 (Solution Key)</span>
+        <button class="btn" style="padding: 2px 8px;" onclick="closeSolutionDrawer(null)">✕ 关闭</button>
+      </div>
+      <div class="drawer-body" id="solutionPagesContainer">
+        <!-- Rendered solution pages -->
+      </div>
+    </div>
+  </div>
+
+  <!-- Student List Modal -->
+  <div class="modal-overlay" id="studentListModal" onclick="closeStudentListModal(event)">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong style="font-size: 16px;">👥 学生名单与批改进度</strong>
+        <div style="display: flex; gap: 8px; align-items: center;">
+          <button class="btn" id="btnAudit" style="padding: 4px 10px; font-size: 12px;" onclick="refreshAudit()" title="按磁盘重新核对每个人有没有分数、有没有批注好的 PDF">重新统计</button>
+          <button class="btn" style="padding: 2px 8px;" onclick="closeStudentListModal(null)">✕</button>
+        </div>
+      </div>
+      <div class="modal-search">
+        <input type="text" id="modalSearchInput" placeholder="搜索姓名 / 学号..." oninput="renderModalList()">
+        <select id="modalSubclassFilter" onchange="renderModalList()">
+          <option value="all">全部分班</option>
+          <option value="A">Subclass A</option>
+          <option value="B">Subclass B</option>
+        </select>
+        <select id="modalFilter" onchange="renderModalList()">
+          <option value="all">全部状态</option>
+          <option value="pending">待打分</option>
+          <option value="graded">已有分数</option>
+          <option value="score_only">有分数、无批注PDF</option>
+          <option value="stamped">已有批注PDF</option>
+          <option value="unsubmitted">未提交</option>
+        </select>
+      </div>
+      <div class="audit-summary" id="auditSummary">打开名单时会核对分数和批注 PDF。</div>
+      <div class="modal-list" id="modalStudentList"></div>
+    </div>
+  </div>
+
+  <!-- Batch AI Modal -->
+  <div class="modal-overlay" id="batchAiModal">
+    <div class="confirm-box" style="width: 520px;">
+      <h3 style="font-size: 18px; margin-bottom: 12px; color: #c084fc;">🚀 启动后台批量 AI 预评分</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.55;">
+        使用 <b>Gemini 3.5 Flash</b> 极速多模态模型，在后台静默评阅作业，自动记录错题并准确定位至卷面页码。<br>
+        <span style="color: #38bdf8; font-weight: 600;">✨ 完全后台异步运行，绝不阻塞当前界面！您可以随时继续打分、翻页或查看作业。</span>
+      </p>
+      <div style="margin-bottom: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
+        <label style="font-size: 13px; font-weight: 600;">预评数量:</label>
+        <select id="batchAiCountSelect" style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px;">
+          <option value="10">接下来 10 位</option>
+          <option value="25" selected>接下来 25 位</option>
+          <option value="50">接下来 50 位</option>
+          <option value="100">接下来 100 位</option>
+          <option value="0">全部待批改学生 (全量)</option>
+        </select>
+        <label style="font-size: 12px; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-left: auto; cursor: pointer;">
+          <input type="checkbox" id="batchAiForceCheck"> 重新覆盖已有AI建议
+        </label>
+      </div>
+      <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
+        <button class="btn btn-red" style="margin-right: auto; padding: 6px 12px; font-size: 12px;" onclick="clearAllAiCache()">🧹 清空全部AI缓存</button>
+        <button class="btn" style="padding: 6px 12px; font-size: 12px; background: rgba(239, 68, 68, 0.15); border-color: #ef4444; color: #fca5a5;" onclick="resetBatchAi()" title="如果后台任务卡住，点击强制复位">🛑 强制复位</button>
+        <button class="btn" style="padding: 6px 12px; font-size: 12px; background: rgba(147, 51, 234, 0.2); border-color: #a855f7; color: #e9d5ff;" onclick="retryFailedBatchAi()" title="仅对之前因网络波动或限频未成功的学生进行断点续评">🔄 重试未成功项</button>
+        <button class="btn" onclick="closeBatchAiModal()">取消</button>
+        <button class="btn btn-purple" id="btnStartBatch" onclick="startBatchAi()">🚀 启动后台批量评分</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pricing Estimator Modal -->
+  <div class="modal-overlay" id="pricingModal" onclick="closePricingModal(event)">
+    <div class="modal-box" style="max-width: 820px; width: 95%;">
+      <div class="modal-header">
+        <h3 style="font-size: 18px; color: #38bdf8;">💰 多模态 AI 模型成本与计费测算 (Pricing Estimator)</h3>
+        <button class="btn" style="padding: 4px 8px;" onclick="closePricingModal()">✕</button>
+      </div>
+      <div style="padding: 16px 20px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
+        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+          <b>📐 测算基准（本轮作业）：</b>题卷约 2 页 + 标准答案约 3 页 + 学生手写约 4 页 = <b>单次评估约 9 张高清卷面图像</b>。<br>
+          汇率基准：1 USD ≈ 7.82 HKD ≈ 7.25 RMB。
+        </div>
+
+        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; margin-bottom: 16px;">
+          <thead>
+            <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-main);">
+              <th style="padding: 8px;">模型名称</th>
+              <th style="padding: 8px;">厂商</th>
+              <th style="padding: 8px;">单份成本 (HKD)</th>
+              <th style="padding: 8px;">全班估算 (~436份)</th>
+              <th style="padding: 8px;">速度</th>
+              <th style="padding: 8px;">特点说明</th>
+            </tr>
+          </thead>
+          <tbody id="pricingTableBody">
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #c084fc;">Gemini 2.5 Flash</td>
+              <td style="padding: 8px;">Google</td>
+              <td style="padding: 8px; color: #4ade80;">~1.0 HKD (云端计费)</td>
+              <td style="padding: 8px; color: #4ade80;">~436 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">极速、图表识别极优 (推荐)</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #38bdf8;">GPT-4o mini</td>
+              <td style="padding: 8px;">OpenAI</td>
+              <td style="padding: 8px; color: #4ade80;">~0.014 HKD</td>
+              <td style="padding: 8px; color: #4ade80;">~6.1 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">极低成本、综合表现平稳</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #38bdf8;">GPT-4o (Omni)</td>
+              <td style="padding: 8px;">OpenAI</td>
+              <td style="padding: 8px;">~0.23 HKD</td>
+              <td style="padding: 8px;">~100 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">旗舰视觉与综合通用能力</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #f59e0b;">Claude 3.5 Sonnet</td>
+              <td style="padding: 8px;">Anthropic</td>
+              <td style="padding: 8px;">~0.47 HKD</td>
+              <td style="padding: 8px;">~205 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">学术推理天花板，字迹严苛审核</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #f59e0b;">Claude 3.5 Haiku</td>
+              <td style="padding: 8px;">Anthropic</td>
+              <td style="padding: 8px;">~0.10 HKD</td>
+              <td style="padding: 8px;">~44 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">响应敏捷，高性价比</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #10b981;">GLM-4V-Plus</td>
+              <td style="padding: 8px;">智谱 AI</td>
+              <td style="padding: 8px;">~0.10 HKD</td>
+              <td style="padding: 8px;">~44 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">国内直连无网络限制，中文友好</td>
+            </tr>
+            <tr style="border-bottom: 1px solid rgba(255,255,255,0.06);">
+              <td style="padding: 8px; font-weight: 600; color: #10b981;">Kimi Vision</td>
+              <td style="padding: 8px;">Moonshot</td>
+              <td style="padding: 8px;">~0.08 HKD</td>
+              <td style="padding: 8px;">~35 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">长上下文、国内直连</td>
+            </tr>
+            <tr>
+              <td style="padding: 8px; font-weight: 600; color: #a855f7;">DeepSeek-V3 (Router)</td>
+              <td style="padding: 8px;">DeepSeek</td>
+              <td style="padding: 8px;">~0.03 HKD</td>
+              <td style="padding: 8px;">~13 HKD</td>
+              <td style="padding: 8px;">⚡⚡⚡⚡</td>
+              <td style="padding: 8px; color: #94a3b8;">极致性价比 (通过聚合路由)</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="font-size: 12px; color: #64748b; line-height: 1.5;">
+          💡 <b>选型建议：</b>如果您追求零配置且人在香港/海外，<b>Gemini 2.5 Flash</b> 速度极快（~1 HKD/份）；如果追求极致预算控制，推荐 <b>GPT-4o mini</b>；如果您在中国大陆网络环境且无需配置代理，首选 <b>智谱 GLM-4V</b> 或 <b>Kimi</b>。
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-purple" onclick="closePricingModal()">我知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Auto Zero Confirmation Modal -->
+  <div class="modal-overlay" id="confirmZeroModal">
+    <div class="confirm-box">
+      <h3 style="font-size: 18px; margin-bottom: 12px; color: #ef4444;">确认标记缺交为 0 分？</h3>
+      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 20px; line-height: 1.5;">
+        系统检测到共 11 位学生未在 Moodle 提交作业文件。<br>点击确认将批量为其记录 0 分，评语备注「No submission」。
+      </p>
+      <div style="display: flex; gap: 12px; justify-content: center;">
+        <button class="btn" onclick="closeConfirmZeroModal()">取消</button>
+        <button class="btn btn-red" onclick="executeAutoZero()">确认标记</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div class="toast-box" id="toast"></div>
+
+  <script>
+    // State
+    let students = [];
+    let currentIndex = 0;
+    let autoAdvance = true;
+    let layoutMode = 'grid'; // 'single' or 'grid'
+    let currentZoom = 1.0;
+    let currentRotation = 0; // 0, 90, 180, 270
+    let aiLoading = false;
+    let activeTool = 'error'; // 'error' or 'correct'
+    let currentAnnotations = []; // { page, type, text, x_pct, y_pct, q }
+    let pendingAiStamp = null; // { q, pageHint } while choosing a spot
+
+    function studentHasScore(s) {
+      if (!s) return false;
+      if (typeof s.has_score === 'boolean') return s.has_score;
+      return s.grade !== null && s.grade !== undefined && s.grade !== '';
+    }
+
+    function studentHasPdf(s) {
+      if (!s) return false;
+      if (typeof s.has_graded_pdf === 'boolean') return s.has_graded_pdf;
+      return !!s.stamped;
+    }
+
+    function updateGradeBadge(s) {
+      const badge = document.getElementById('stGradeBadge');
+      const regradeBtn = document.getElementById('btnRegrade');
+      if (regradeBtn) regradeBtn.style.display = s && s.has_submission ? '' : 'none';
+      if (!badge || !s) return;
+      if (studentHasScore(s)) {
+        badge.className = 'current-grade-badge grade-badge-active';
+        const pdfNote = !s.has_submission ? '' : (studentHasPdf(s) ? ' • 已有批注PDF' : ' • 还没有批注PDF');
+        badge.innerText = `已打分: ${s.grade} (${s.score}分)${pdfNote}`;
+      } else {
+        badge.className = 'current-grade-badge grade-badge-none';
+        badge.innerText = s.has_submission ? '待批改' : '未提交作业';
+      }
+    }
+
+    const GRADE_MAP = {
+      "A+": 2.0, "A": 1.8, "A-": 1.6, "B+": 1.4, "B": 1.2,
+      "B-": 1.0, "C+": 0.8, "C": 0.6, "C-": 0.4, "D+": 0.2, "0": 0.0
+    };
+
+    const KEY_TO_GRADE = {
+      "1": "A+", "2": "A", "3": "A-", "4": "B+", "5": "B",
+      "6": "B-", "7": "C+", "8": "C", "9": "C-", "0": "D+",
+      "x": "0", "X": "0"
+    };
+
+    // Sidebar Resizing & Ratio Control
+    let currentSidebarZoom = 1.0;
+
+    function initResizer() {
+      const resizer = document.getElementById('resizerBar');
+      const sidebar = document.querySelector('.sidebar');
+      const main = document.querySelector('main');
+      if (!resizer || !sidebar || !main) return;
+
+      let isDragging = false;
+      let startX = 0;
+      let startWidth = 0;
+
+      // Restore saved width or default to 2/3 (66.6%)
+      const savedWidth = localStorage.getItem('math1009_sidebar_width');
+      if (savedWidth) {
+        setSidebarWidth(savedWidth, false);
+      } else {
+        setSidebarRatio(0.666, false);
+      }
+
+      function onPointerDown(clientX) {
+        isDragging = true;
+        startX = clientX;
+        startWidth = sidebar.getBoundingClientRect().width;
+        resizer.classList.add('dragging');
+        sidebar.classList.add('resizing');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+      }
+
+      function onPointerMove(clientX) {
+        if (!isDragging) return;
+        const dx = startX - clientX; // dragging left increases sidebar width
+        const totalW = main.clientWidth;
+        const minW = 360;
+        const maxW = totalW - 280;
+        const newWidth = Math.max(minW, Math.min(startWidth + dx, maxW));
+        setSidebarWidth(newWidth + 'px', true);
+      }
+
+      function onPointerUp() {
+        if (isDragging) {
+          isDragging = false;
+          resizer.classList.remove('dragging');
+          sidebar.classList.remove('resizing');
+          document.body.style.cursor = '';
+          document.body.style.userSelect = '';
+          localStorage.setItem('math1009_sidebar_width', sidebar.style.width);
+        }
+      }
+
+      // Mouse events
+      resizer.addEventListener('mousedown', (e) => {
+        onPointerDown(e.clientX);
+        e.preventDefault();
+      });
+      window.addEventListener('mousemove', (e) => {
+        onPointerMove(e.clientX);
+      });
+      window.addEventListener('mouseup', onPointerUp);
+
+      // Touch events
+      resizer.addEventListener('touchstart', (e) => {
+        if (e.touches && e.touches[0]) {
+          onPointerDown(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (e.touches && e.touches[0]) {
+          onPointerMove(e.touches[0].clientX);
+        }
+      }, { passive: true });
+      window.addEventListener('touchend', onPointerUp);
+
+      // Double-click to reset to 2/3
+      resizer.addEventListener('dblclick', () => {
+        setSidebarRatio(0.666);
+      });
+
+      // Window resize adaptation
+      window.addEventListener('resize', () => {
+        updateActiveRatioButton();
+        applyPageZoom();
+      });
+    }
+
+    function setSidebarWidth(widthStr, save = true) {
+      const sidebar = document.querySelector('.sidebar');
+      if (!sidebar) return;
+      sidebar.style.width = widthStr;
+      if (save) {
+        localStorage.setItem('math1009_sidebar_width', widthStr);
+      }
+      updateActiveRatioButton();
+      applyPageZoom();
+    }
+
+    function setSidebarRatio(ratio, save = true) {
+      const main = document.querySelector('main');
+      if (!main) return;
+      const totalW = main.clientWidth;
+      const targetW = Math.round(totalW * ratio);
+      setSidebarWidth(targetW + 'px', save);
+    }
+
+    function updateActiveRatioButton() {
+      const sidebar = document.querySelector('.sidebar');
+      const main = document.querySelector('main');
+      if (!sidebar || !main) return;
+      const curRatio = sidebar.getBoundingClientRect().width / main.clientWidth;
+
+      const btn33 = document.getElementById('btnRatio33');
+      const btn50 = document.getElementById('btnRatio50');
+      const btn67 = document.getElementById('btnRatio67');
+      if (!btn33 || !btn50 || !btn67) return;
+
+      btn33.classList.toggle('active', curRatio < 0.42);
+      btn50.classList.toggle('active', curRatio >= 0.42 && curRatio < 0.58);
+      btn67.classList.toggle('active', curRatio >= 0.58);
+    }
+
+    // Sidebar Font/Content Zoom Controls
+    function initSidebarZoom() {
+      const savedZoom = localStorage.getItem('math1009_sidebar_zoom');
+      if (savedZoom) {
+        currentSidebarZoom = parseFloat(savedZoom) || 1.0;
+      } else {
+        currentSidebarZoom = 1.0;
+      }
+      applySidebarZoom();
+    }
+
+    function changeSidebarZoom(delta) {
+      currentSidebarZoom = Math.max(0.8, Math.min(1.5, currentSidebarZoom + delta));
+      applySidebarZoom();
+      localStorage.setItem('math1009_sidebar_zoom', currentSidebarZoom.toString());
+    }
+
+    function resetSidebarZoom() {
+      currentSidebarZoom = 1.0;
+      applySidebarZoom();
+      localStorage.setItem('math1009_sidebar_zoom', '1.0');
+    }
+
+    function applySidebarZoom() {
+      const label = document.getElementById('sidebarZoomLabel');
+      if (label) {
+        label.innerText = `${Math.round(currentSidebarZoom * 100)}%`;
+      }
+      document.documentElement.style.setProperty('--sidebar-zoom', currentSidebarZoom.toString());
+    }
+
+    // Init
+    async function init() {
+      initResizer();
+      initSidebarZoom();
+      await fetchStudents();
+      await fetchStats();
+      if (students.length > 0) {
+        // Jump to first pending student
+        const firstPending = students.findIndex(s => s.grade === null && s.has_submission);
+        currentIndex = firstPending !== -1 ? firstPending : 0;
+        loadCurrentStudent();
+      }
+
+      // Preload solution pages
+      preloadSolutionPages();
+
+      // Keyboard listeners
+      window.addEventListener('keydown', handleKeyDown);
+
+      document.getElementById('autoAdvanceToggle').addEventListener('change', (e) => {
+        autoAdvance = e.target.checked;
+      });
+
+      // Check if background AI grading is running
+      checkBgStatus();
+    }
+
+    async function fetchStudents() {
+      try {
+        const res = await fetch('/api/students?filter=all');
+        const data = await res.json();
+        students = data.students;
+      } catch (e) {
+        console.error("Failed to fetch students:", e);
+      }
+    }
+
+    async function fetchStats() {
+      try {
+        const res = await fetch('/api/stats');
+        const stats = await res.json();
+        const total = stats.total_students || 0;
+        const graded = stats.graded_count || 0;
+        const aiCount = stats.ai_evaluated_count || 0;
+
+        const gradePct = total > 0 ? (graded / total * 100).toFixed(1) : 0;
+        const aiPct = total > 0 ? (aiCount / total * 100).toFixed(1) : 0;
+
+        const progFill = document.getElementById('progFill');
+        const progText = document.getElementById('progText');
+        if (progFill && progText) {
+          progFill.style.width = gradePct + '%';
+          progText.innerText = `${graded} / ${total} (${gradePct}%)`;
+        }
+
+        const aiProgFill = document.getElementById('aiProgFill');
+        const aiProgText = document.getElementById('aiProgText');
+        if (aiProgFill && aiProgText) {
+          aiProgFill.style.width = aiPct + '%';
+          aiProgText.innerText = `${aiCount} / ${total} (${aiPct}%)`;
+        }
+      } catch (e) {
+        console.error("Failed to fetch stats:", e);
+      }
+    }
+
+    async function loadCurrentStudent() {
+      if (currentIndex < 0 || currentIndex >= students.length) return;
+      const s = students[currentIndex];
+      currentAnnotations = []; // reset annotations for new student
+      cancelAiStamp();
+
+      // Update student info card
+      document.getElementById('stName').innerText = s.name;
+      document.getElementById('stNo').innerText = `#${s.no || s.row}`;
+      document.getElementById('stUniNo').innerText = s.uni_no || '-';
+      document.getElementById('stSubclass').innerText = s.subclass ? `${s.subclass} 班` : '-';
+      document.getElementById('stEmail').innerText = s.email || '-';
+      document.getElementById('remarkInput').value = s.remark || '';
+
+      updateGradeBadge(s);
+
+      // Highlight selected grade button
+      document.querySelectorAll('.grade-btn').forEach(btn => {
+        btn.classList.toggle('selected', btn.getAttribute('data-grade') === s.grade);
+      });
+
+      // Render AI Suggestion card if already available
+      renderAiCard(s.ai_suggestion);
+
+      // Render PDF pages
+      await reloadCurrentPages();
+    }
+
+    async function reloadCurrentPages() {
+      const s = students[currentIndex];
+      const container = document.getElementById('pagesContainer');
+      container.scrollTop = 0; // Smooth reset to top
+      container.innerHTML = '<div style="color: var(--text-muted); margin: auto;">正在载入作业页面...</div>';
+
+      if (!s.has_submission) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <h3>该学生未提交作业</h3>
+            <p style="color: var(--text-muted); margin: 8px 0 16px;">在目录中未找到该学生的提交文件夹或 PDF。</p>
+            <button class="btn btn-primary" onclick="selectGrade('0')">一键标记为 0 分 (缺交)</button>
+          </div>
+        `;
+        document.getElementById('pageCountLabel').innerText = '未提交作业';
+        return;
+      }
+
+      // Fetch student detail to get exact page count
+      try {
+        const detailRes = await fetch(`/api/students/${s.id}`);
+        const detail = await detailRes.json();
+        const pageCount = detail.page_count;
+        document.getElementById('pageCountLabel').innerText = `共 ${pageCount} 页作业`;
+
+        if (pageCount === 0) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">⚠️</div>
+              <h3>PDF 解析异常或文件为空</h3>
+            </div>
+          `;
+          return;
+        }
+
+        const previewStamped = document.getElementById('previewStampedToggle').checked;
+        const hasGradedFile = typeof detail.has_graded_pdf === 'boolean' ? detail.has_graded_pdf : !!s.stamped;
+        s.has_graded_pdf = hasGradedFile;
+        if (previewStamped && !hasGradedFile) {
+          container.innerHTML = `
+            <div class="empty-state">
+              <div class="empty-icon">📄</div>
+              <h3>还没有已批改文件</h3>
+              <p style="color: var(--text-muted); margin: 8px 0 16px;">已批改视图开着，但这份作业还没按等级生成批注 PDF。原件不会在这里显示。</p>
+              <button class="btn btn-primary" onclick="showOriginalPages()">查看原件</button>
+            </div>
+          `;
+          document.getElementById('pageCountLabel').innerText = '还没有已批改文件';
+          return;
+        }
+        const gradedParam = previewStamped ? '&graded=true' : '&graded=false';
+
+        container.innerHTML = '';
+        for (let i = 0; i < pageCount; i++) {
+          const card = document.createElement('div');
+          card.className = 'page-card';
+          card.id = `page-card-${i + 1}`;
+
+          card.innerHTML = `
+            <div class="page-header-bar">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span>第 ${i + 1} / ${pageCount} 页</span>
+                <span id="page-q-badges-${i + 1}" class="page-header-q-tags"></span>
+              </div>
+              <span style="font-size: 10px; color: var(--text-muted);">点击页面任意位置可打批注标记</span>
+            </div>
+            <div class="page-img-container" id="img-cont-${i + 1}" onclick="handlePageClick(event, ${i + 1})">
+              <img class="page-img" 
+                   src="/api/students/${s.id}/page/${i}?dpi=130&rotation=${currentRotation}${gradedParam}" 
+                   loading="lazy" 
+                   alt="Page ${i + 1}"
+                   onload="syncAnnotationScales()">
+            </div>
+          `;
+          container.appendChild(card);
+        }
+
+        applyPageZoom();
+
+        // Render AI question badges on page headers if available
+        if (s.ai_suggestion) {
+          updatePageHeaderBadges(s.ai_suggestion);
+        }
+
+        // Re-render any in-memory annotations
+        renderAnnotationsOnDom();
+
+      } catch (e) {
+        container.innerHTML = `<div style="color: var(--accent-red); margin: auto;">加载失败: ${e.message}</div>`;
+      }
+    }
+
+    // Annotation Tools
+    function setActiveTool(tool) {
+      activeTool = tool;
+      document.getElementById('toolError').classList.toggle('active', tool === 'error');
+      document.getElementById('toolCorrect').classList.toggle('active', tool === 'correct');
+    }
+
+    let ignoreNextPageClick = false;
+
+    function handlePageClick(e, pageNum) {
+      if (ignoreNextPageClick) {
+        ignoreNextPageClick = false;
+        return;
+      }
+      // If clicking directly on a marker or its delete button, ignore
+      if (e.target.closest('.annotation-marker')) return;
+
+      const container = document.getElementById(`img-cont-${pageNum}`);
+      if (!container) return;
+
+      const rect = container.getBoundingClientRect();
+      const xPct = (e.clientX - rect.left) / rect.width;
+      const yPct = (e.clientY - rect.top) / rect.height;
+
+      if (pendingAiStamp) {
+        const text = document.getElementById('aiStampText').value.trim();
+        if (!text) {
+          showToast('批注文字是空的，写好后再点页面', true);
+          return;
+        }
+        currentAnnotations.push({
+          id: 'ann_' + Date.now(),
+          page: pageNum,
+          type: 'error',
+          q: pendingAiStamp.q || '',
+          text: text,
+          x_pct: xPct,
+          y_pct: yPct
+        });
+        const placedQ = pendingAiStamp.q;
+        cancelAiStamp();
+        renderAnnotationsOnDom();
+        showToast(`已在第 ${pageNum} 页放下${placedQ ? ' ' + placedQ : ''} 的批注，可拖拽微调`);
+        return;
+      }
+
+      let defaultText = activeTool === 'error' ? '扣分点' : '正确';
+      let promptText = prompt(`请输入批注内容 (${defaultText}):`, defaultText);
+      if (promptText === null) return; // user cancelled
+
+      const ann = {
+        id: 'ann_' + Date.now(),
+        page: pageNum,
+        type: activeTool,
+        text: promptText.trim() || defaultText,
+        x_pct: xPct,
+        y_pct: yPct
+      };
+
+      currentAnnotations.push(ann);
+      renderAnnotationsOnDom();
+      showToast(`已在第 ${pageNum} 页添加标记`);
+    }
+
+    function annotationPreviewText(ann) {
+      const text = String(ann.text || '').trim();
+      const q = String(ann.q || '').trim();
+      if (ann.type === 'correct') return `\u2713 ${text || q || 'Correct'}`;
+      if (q && text) return `\u2717 [${q}]: ${text}`;
+      if (q) return `\u2717 [${q}]`;
+      return text ? `\u2717 ${text}` : '\u2717';
+    }
+
+    function pagePointScale(cont) {
+      const img = cont.querySelector('.page-img');
+      if (!img || !img.naturalWidth || !cont.clientWidth) return null;
+      const dpiMatch = (img.getAttribute('src') || '').match(/[?&]dpi=(\d+)/);
+      const dpi = dpiMatch ? Number(dpiMatch[1]) : 130;
+      const pagePt = img.naturalWidth * 72 / dpi;
+      if (!pagePt) return null;
+      return cont.clientWidth / pagePt;
+    }
+
+    function placeMarker(el, ann, cont) {
+      const xPct = ann.x_pct ?? ann.x ?? 0.08;
+      const yPct = ann.y_pct ?? ann.y ?? 0.08;
+      const scale = pagePointScale(cont);
+      if (scale) cont.style.setProperty('--pt', scale + 'px');
+      el.style.width = 'max-content';
+      el.style.left = `${(xPct * 100).toFixed(2)}%`;
+      el.style.top = `${(yPct * 100).toFixed(2)}%`;
+      if (!scale || !cont.clientWidth || !cont.clientHeight) return;
+      const pagePt = cont.clientWidth / scale;
+      const maxInner = Math.max(40, Math.min(280, pagePt - 24 - 12));
+      const maxPx = (maxInner + 12) * scale;
+      el.style.maxWidth = maxPx + 'px';
+      const line = (ann.type === 'correct' ? 11 : 10) * 1.35 * scale;
+      if (maxPx && el.scrollHeight > line * 1.7) el.style.width = maxPx + 'px';
+      const margin = 12 * scale;
+      const bw = el.offsetWidth;
+      const bh = el.offsetHeight;
+      let x = xPct * cont.clientWidth;
+      let y = yPct * cont.clientHeight;
+      const maxX = cont.clientWidth - margin - bw;
+      const maxY = cont.clientHeight - margin - bh;
+      if (x > maxX) x = Math.max(margin, maxX);
+      if (x < margin) x = margin;
+      if (y > maxY) y = Math.max(margin, maxY);
+      if (y < margin) y = margin;
+      el.style.left = `${(x / cont.clientWidth * 100).toFixed(2)}%`;
+      el.style.top = `${(y / cont.clientHeight * 100).toFixed(2)}%`;
+    }
+
+    function syncAnnotationScales() {
+      document.querySelectorAll('.annotation-marker').forEach(el => {
+        if (el.classList.contains('dragging')) return;
+        const ann = currentAnnotations.find(a => a.id === el.dataset.id);
+        const cont = el.parentElement;
+        if (ann && cont) placeMarker(el, ann, cont);
+      });
+    }
+
+    function renderAnnotationsOnDom() {
+      document.querySelectorAll('.annotation-marker').forEach(el => el.remove());
+
+      currentAnnotations.forEach(ann => {
+        const cont = document.getElementById(`img-cont-${ann.page}`);
+        if (!cont) return;
+
+        const el = document.createElement('div');
+        el.className = `annotation-marker ${ann.type === 'error' ? 'marker-error' : 'marker-correct'}`;
+        el.dataset.id = ann.id;
+        const label = document.createElement('span');
+        label.textContent = annotationPreviewText(ann);
+        const del = document.createElement('span');
+        del.className = 'marker-del-btn';
+        del.textContent = '✕';
+        del.title = '删除';
+        del.addEventListener('click', (event) => removeAnnotation(ann.id, event));
+        el.appendChild(label);
+        el.appendChild(del);
+        el.title = '按住拖拽可微调位置';
+        el.addEventListener('mousedown', (e) => {
+          if (e.button !== 0 || e.target.closest('.marker-del-btn')) return;
+          e.preventDefault();
+          e.stopPropagation();
+          const origin = el.getBoundingClientRect();
+          const grabX = e.clientX - origin.left;
+          const grabY = e.clientY - origin.top;
+          let moved = false;
+          el.classList.add('dragging');
+          const move = (ev) => {
+            const rect = cont.getBoundingClientRect();
+            if (!rect.width || !rect.height) return;
+            moved = true;
+            ann.x_pct = (ev.clientX - rect.left - grabX) / rect.width;
+            ann.y_pct = (ev.clientY - rect.top - grabY) / rect.height;
+            placeMarker(el, ann, cont);
+          };
+          const up = () => {
+            window.removeEventListener('mousemove', move);
+            window.removeEventListener('mouseup', up);
+            el.classList.remove('dragging');
+            placeMarker(el, ann, cont);
+            if (cont.clientWidth && cont.clientHeight) {
+              ann.x_pct = parseFloat(el.style.left) / 100;
+              ann.y_pct = parseFloat(el.style.top) / 100;
+            }
+            if (moved) ignoreNextPageClick = true;
+          };
+          window.addEventListener('mousemove', move);
+          window.addEventListener('mouseup', up);
+        });
+        cont.appendChild(el);
+        placeMarker(el, ann, cont);
+      });
+    }
+
+    function removeAnnotation(id, event) {
+      if (event) event.stopPropagation();
+      currentAnnotations = currentAnnotations.filter(a => a.id !== id);
+      renderAnnotationsOnDom();
+    }
+
+    function clearAnnotations() {
+      currentAnnotations = [];
+      renderAnnotationsOnDom();
+      showToast('已清空当前所有标记');
+    }
+
+    // Page navigation: jump smoothly to cited page!
+    function jumpToPage(pageNum, questionLabel) {
+      pageNum = parseInt(pageNum, 10);
+      if (isNaN(pageNum) || pageNum < 1) pageNum = 1;
+
+      const targetCard = document.getElementById(`page-card-${pageNum}`);
+      const container = document.getElementById('pagesScrollContainer');
+      if (targetCard && container) {
+        // Calculate offset position relative to scroll container
+        const containerRect = container.getBoundingClientRect();
+        const cardRect = targetCard.getBoundingClientRect();
+        const scrollTarget = container.scrollTop + (cardRect.top - containerRect.top) - 16;
+        container.scrollTo({ top: Math.max(0, scrollTarget), behavior: 'smooth' });
+
+        // Trigger pulse highlight
+        targetCard.classList.remove('highlight-target');
+        void targetCard.offsetWidth; // force CSS reflow
+        targetCard.classList.add('highlight-target');
+        setTimeout(() => {
+          targetCard.classList.remove('highlight-target');
+        }, 2500);
+
+        const qText = questionLabel ? ` (${questionLabel})` : '';
+        showToast(`🎯 已定向至第 ${pageNum} 页${qText}`);
+      } else {
+        // Fallback: if pageNum exceeds current loaded cards, try to scroll to closest card
+        const allCards = document.querySelectorAll('.page-card');
+        if (allCards.length > 0) {
+          const clampedPage = Math.min(pageNum, allCards.length);
+          const fallbackCard = document.getElementById(`page-card-${clampedPage}`);
+          if (fallbackCard) {
+            fallbackCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            fallbackCard.classList.add('highlight-target');
+            setTimeout(() => fallbackCard.classList.remove('highlight-target'), 2500);
+            showToast(`⚠️ 该作业共 ${allCards.length} 页，已定位至第 ${clampedPage} 页`);
+            return;
+          }
+        }
+        showToast(`未找到第 ${pageNum} 页`, true);
+      }
+    }
+
+    // Sync AI Question Badges into Page Headers
+    function updatePageHeaderBadges(suggestion) {
+      document.querySelectorAll('.page-header-q-tags').forEach(el => el.innerHTML = '');
+      if (!suggestion || !suggestion.questions || !Array.isArray(suggestion.questions)) return;
+
+      suggestion.questions.forEach(q => {
+        const startP = q.page || 1;
+        const endP = q.page_end || startP;
+        const graphP = q.graph_page || null;
+
+        for (let p = startP; p <= endP; p++) {
+          const badgeContainer = document.getElementById(`page-q-badges-${p}`);
+          if (badgeContainer) {
+            let tagCls = 'page-q-tag-correct';
+            if (q.status === 'PARTIAL') tagCls = 'page-q-tag-partial';
+            else if (q.status === 'INCORRECT' || q.status === 'MISSING') tagCls = 'page-q-tag-incorrect';
+
+            let label = q.q;
+            if (q.has_graph && (p === graphP || startP === endP)) {
+              label += ' 📈图';
+            }
+
+            const span = document.createElement('span');
+            span.className = `page-q-tag ${tagCls}`;
+            span.innerText = label;
+            span.title = `${q.q}: ${q.note || ''}`;
+            badgeContainer.appendChild(span);
+          }
+        }
+      });
+    }
+
+    function renderAiCard(suggestion) {
+      const area = document.getElementById('aiResultArea');
+      if (!suggestion) {
+        area.innerHTML = `
+          <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
+            点击「AI 分析」将调用超轻量极速模型比对标准答案，并在下方标出错题所在页码。点击题目标签可<b>瞬间直达</b>对应页面！
+          </div>
+        `;
+        return;
+      }
+
+      // Sync question tags to page headers
+      updatePageHeaderBadges(suggestion);
+
+      let qHtml = '';
+      if (suggestion.questions && suggestion.questions.length) {
+        qHtml = '<div class="ai-questions-grid">';
+        suggestion.questions.forEach(q => {
+          let cls = 'ai-q-correct';
+          let sym = '✓';
+          if (q.status === 'PARTIAL') { cls = 'ai-q-partial'; sym = '⚠'; }
+          else if (q.status === 'INCORRECT' || q.status === 'MISSING') { cls = 'ai-q-incorrect'; sym = '✗'; }
+          
+          const startP = q.page || 1;
+          const endP = q.page_end || startP;
+          const targetPage = q.graph_page || startP;
+
+          let pageText = '';
+          if (startP === endP) {
+            pageText = `P.${startP}`;
+          } else {
+            pageText = `P.${startP}-${endP}`;
+          }
+          if (q.has_graph) {
+            pageText += ' 📈';
+          }
+
+          let safeNote = (q.note || (q.status === 'CORRECT' ? '完全正确' : '存在错误')).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+          let title = `${q.q} [${q.status}]: ${pageText} - ${safeNote}`;
+
+          qHtml += `
+            <div class="ai-q-pill ${cls}" title="${title}" data-target-page="${targetPage}" data-q="${q.q}">
+              <span>${q.q} ${sym}</span>
+              <span class="ai-q-page">${pageText}</span>
+            </div>
+          `;
+        });
+        qHtml += '</div>';
+      }
+
+      let errHtml = '';
+      if (suggestion.error_list && suggestion.error_list.length > 0) {
+        errHtml = `
+          <div class="ai-error-list-section">
+            <div class="ai-error-header">
+              <span>🚨 扣分点清单 (${suggestion.error_list.length} 处错误)</span>
+              <span style="font-size: 12px; color: var(--text-muted); font-weight: normal; text-transform: none;">中英对照 • 可改文字后点到卷面上</span>
+            </div>
+        `;
+        suggestion.error_list.forEach((err, idx) => {
+          const errPage = err.page || 1;
+          const label = err.sub_part || err.q || `错题 ${idx + 1}`;
+          const deduction = err.deduction_tiers || 1;
+          const attrEscape = (value) => String(value || '')
+            .replace(/&/g, '&amp;')
+            .replace(/"/g, '&quot;')
+            .replace(/</g, '&lt;');
+          const cleanEn = attrEscape(err.detail_en);
+          const cleanQ = attrEscape(label);
+
+          errHtml += `
+            <div class="ai-error-card">
+              <div class="ai-error-top">
+                <span class="ai-error-tag" data-target-page="${errPage}" data-q="${label}" title="点击跳转至第 ${errPage} 页">
+                  📍 ${label} (第 ${errPage} 页)
+                </span>
+                <span class="ai-badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border-color: rgba(239,68,68,0.4);">
+                  扣 ${deduction} 档
+                </span>
+              </div>
+              <div class="ai-error-zh">
+                <b>${err.title_zh ? err.title_zh + ': ' : ''}</b>${err.detail_zh || ''}
+              </div>
+              <div class="ai-error-en">
+                <span style="font-size: 12.5px; font-weight: 700; color: #38bdf8; display: block; margin-bottom: 4px;">✍️ 建议卷面批注 (English):</span>
+                <span>${err.detail_en || ''}</span>
+              </div>
+              <div class="ai-error-actions">
+                <button class="ai-error-btn-stamp" data-page="${errPage}" data-q="${cleanQ}" data-en="${cleanEn}" title="先改英文，再在作业页面上点选位置">
+                  ✏️ 编辑并放到卷面
+                </button>
+              </div>
+            </div>
+          `;
+        });
+        errHtml += '</div>';
+      } else if (suggestion.error_count === 0) {
+        errHtml = `
+          <div class="ai-no-error-badge">
+            ✅ 未发现扣分错误，所有解答与图表均符合官方标准答案！
+          </div>
+        `;
+      }
+
+      area.innerHTML = `
+        <div class="ai-result-box">
+          <div class="ai-top-row">
+            <div>
+              <span style="font-size: 13px; color: var(--text-muted);">推荐评级:</span>
+              <span class="ai-suggested-grade">${suggestion.suggested_grade}</span>
+              <span style="font-size: 14px; font-weight: 600; color: var(--text-muted);">(${GRADE_MAP[suggestion.suggested_grade] || 0}分)</span>
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <span class="ai-badge">扣分: ${suggestion.error_count || 0}处</span>
+              <span class="ai-badge">${suggestion.confidence === 'HIGH' ? '高置信度' : '中置信度'}</span>
+            </div>
+          </div>
+          ${qHtml}
+          ${errHtml}
+          <div class="ai-summary-text">${suggestion.summary || ''}</div>
+          <button class="ai-btn-apply" onclick="applyAiSuggestion('${suggestion.suggested_grade}', '${suggestion.remark ? suggestion.remark.replace(/'/g, "\\'") : ''}')">
+            ✅ 采纳 AI 评分 (${suggestion.suggested_grade}) 并盖章保存
+          </button>
+        </div>
+      `;
+
+      // Attach click listeners cleanly to avoid inline attribute escaping errors
+      area.querySelectorAll('.ai-q-pill').forEach(pill => {
+        pill.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const targetPage = pill.getAttribute('data-target-page');
+          const qName = pill.getAttribute('data-q');
+          jumpToPage(targetPage, qName);
+        });
+      });
+
+      // Attach error tag jump listeners
+      area.querySelectorAll('.ai-error-tag').forEach(tag => {
+        tag.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const targetPage = tag.getAttribute('data-target-page');
+          const qName = tag.getAttribute('data-q');
+          jumpToPage(targetPage, qName);
+        });
+      });
+
+      // Attach one-click add to annotation buttons
+      area.querySelectorAll('.ai-error-btn-stamp').forEach(btn => {
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const p = btn.getAttribute('data-page');
+          const enText = btn.getAttribute('data-en');
+          const qLabel = btn.getAttribute('data-q') || '';
+          addAnnotationFromAi(p, enText, qLabel);
+        });
+      });
+    }
+
+    function addAnnotationFromAi(pageNum, commentEn, qLabel) {
+      pageNum = parseInt(pageNum, 10);
+      if (isNaN(pageNum) || pageNum < 1) pageNum = 1;
+
+      pendingAiStamp = { q: qLabel || '', pageHint: pageNum };
+      const bar = document.getElementById('aiStampBar');
+      const editor = document.getElementById('aiStampText');
+      const meta = document.getElementById('aiStampMeta');
+      editor.value = commentEn || '';
+      meta.innerText = `${qLabel || '批注'} · 建议放在第 ${pageNum} 页，也可以点到其他页`;
+      bar.hidden = false;
+      document.getElementById('pagesContainer').classList.add('placing');
+      jumpToPage(pageNum);
+      editor.focus();
+      showToast('改好文字后，点击作业页面上要放批注的位置');
+    }
+
+    function cancelAiStamp() {
+      pendingAiStamp = null;
+      const bar = document.getElementById('aiStampBar');
+      if (bar) bar.hidden = true;
+      const pages = document.getElementById('pagesContainer');
+      if (pages) pages.classList.remove('placing');
+    }
+
+    async function startRegrade(index) {
+      const target = (typeof index === 'number') ? index : currentIndex;
+      const s = students[target];
+      if (!s || !s.has_submission) {
+        showToast('这份没有提交的作业', true);
+        return;
+      }
+      const toggle = document.getElementById('previewStampedToggle');
+      if (toggle) toggle.checked = false;
+      cancelAiStamp();
+      currentIndex = target;
+      closeStudentListModal(null);
+      await loadCurrentStudent();
+      showToast('已打开未盖章原件。改好批注后按等级，会用原件重新生成批注 PDF。');
+    }
+
+    let privacyModeActive = false;
+
+    function togglePrivacyMode() {
+      privacyModeActive = !privacyModeActive;
+      document.body.classList.toggle('privacy-mode', privacyModeActive);
+      const icon = document.getElementById('privacyBtnIcon');
+      const text = document.getElementById('privacyBtnText');
+      const btn = document.getElementById('privacyToggleBtn');
+      if (privacyModeActive) {
+        icon.innerText = '🔓';
+        text.innerText = '退出打码';
+        btn.style.background = 'rgba(239, 68, 68, 0.2)';
+        btn.style.color = '#fca5a5';
+        btn.style.border = '1px solid rgba(239, 68, 68, 0.4)';
+        showToast('🔒 隐私保护模式已开启：学生姓名、学号已打码脱敏');
+      } else {
+        icon.innerText = '🔒';
+        text.innerText = '隐私模式';
+        btn.style.background = '';
+        btn.style.color = '';
+        btn.style.border = '';
+        showToast('🔓 隐私保护模式已关闭');
+      }
+    }
+
+    function openPricingModal() {
+      document.getElementById('pricingModal').classList.add('active');
+    }
+
+    function closePricingModal(e) {
+      if (!e || e.target.id === 'pricingModal' || e.target.closest('button')) {
+        document.getElementById('pricingModal').classList.remove('active');
+      }
+    }
+
+    function updateModelPricingHint() {
+      const select = document.getElementById('aiModelSelect');
+      const val = select ? select.value : 'gemini-2.5-flash';
+      const tag = document.getElementById('modelPriceTag');
+      if (!tag) return;
+      
+      const hints = {
+        'gemini-2.5-flash': '预估: ~1.0 HKD/份',
+        'gemini-1.5-pro': '预估: ~3.5 HKD/份',
+        'gemini-2.0-flash': '预估: ~0.8 HKD/份',
+        'gpt-4o-mini': '预估: ~0.014 HKD/份 (超低)',
+        'gpt-4o': '预估: ~0.23 HKD/份',
+        'claude-3-5-sonnet-20241022': '预估: ~0.47 HKD/份',
+        'claude-3-5-haiku-20241022': '预估: ~0.10 HKD/份',
+        'glm-4v-plus': '预估: ~0.10 HKD/份 (国内直连)',
+        'moonshot-v1-8k-vision-preview': '预估: ~0.08 HKD/份 (国内直连)',
+        'deepseek-chat': '预估: ~0.03 HKD/份 (路由)',
+      };
+      tag.innerText = hints[val] || '多模态智能评测';
+    }
+
+    async function triggerAiGrading() {
+      const s = students[currentIndex];
+      if (!s || !s.has_submission) {
+        showToast('该学生无提交作业，无法调用 AI', true);
+        return;
+      }
+
+      if (aiLoading) return;
+      aiLoading = true;
+
+      const modelSelect = document.getElementById('aiModelSelect');
+      const selectedModel = modelSelect ? modelSelect.value : 'gemini-2.5-flash';
+
+      const btnText = document.getElementById('aiBtnText');
+      btnText.innerHTML = '<span class="spinner"></span> 极速判卷中...';
+      document.getElementById('btnRunAi').disabled = true;
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/ai-grade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: selectedModel })
+        });
+        const data = await res.json();
+        if (data.success) {
+          s.ai_suggestion = data.suggestion;
+          renderAiCard(data.suggestion);
+          const costStr = data.suggestion.cost_estimate ? ` • 预估: HK$${data.suggestion.cost_estimate.cost_hkd.toFixed(3)}` : '';
+          showToast(`🤖 [${selectedModel}] 建议: ${data.suggestion.suggested_grade} (${data.suggestion.error_count} 处扣分)${costStr}`);
+        } else {
+          showToast(`AI 分析失败: ${data.detail || '未知错误'}`, true);
+        }
+      } catch (e) {
+        showToast(`AI 请求出错: ${e.message}`, true);
+      } finally {
+        aiLoading = false;
+        btnText.innerText = '⚡ AI 分析此份 (A)';
+        document.getElementById('btnRunAi').disabled = false;
+      }
+    }
+
+    async function clearCurrentAiSuggestion() {
+      const s = students[currentIndex];
+      if (!s) return;
+      try {
+        const res = await fetch(`/api/students/${s.id}/clear-ai`, { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          s.ai_suggestion = null;
+          document.getElementById('aiResultArea').innerHTML = `
+            <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
+              已清除AI缓存。点击上方「⚡ AI 分析此份」将调用 <b>Gemini 3.5 Flash</b> 重新评估。
+            </div>`;
+          showToast('已清除该学生的AI建议缓存！');
+        }
+      } catch (e) {
+        showToast('清除失败: ' + e.message, true);
+      }
+    }
+
+    async function clearAllAiCache() {
+      if (!confirm('确定清空所有学生的历史 AI 缓存建议吗？这不会影响您已经评定的最终成绩。')) return;
+      try {
+        const res = await fetch('/api/clear-ai-cache', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`✅ 已清空全部 ${data.cleared_count} 位同学的历史AI缓存！`);
+          students.forEach(st => st.ai_suggestion = null);
+          loadCurrentStudent();
+          closeBatchAiModal();
+        }
+      } catch (e) {
+        showToast('清空失败: ' + e.message, true);
+      }
+    }
+
+    function applyAiSuggestion(grade, remark) {
+      if (remark) {
+        document.getElementById('remarkInput').value = remark;
+      }
+      selectGrade(grade);
+    }
+
+    async function selectGrade(grade) {
+      if (currentIndex < 0 || currentIndex >= students.length) return;
+      const s = students[currentIndex];
+      const remark = document.getElementById('remarkInput').value.trim();
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/grade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            grade: grade, 
+            remark: remark, 
+            auto_stamp: true,
+            annotations: currentAnnotations
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          const stampError = data.student && data.student.stamp_error;
+          if (data.student) delete data.student.stamp_error;
+          // Update local student object
+          students[currentIndex] = data.student;
+          fetchStats();
+
+          if (stampError) {
+            showToast(`分数已记下（${grade}）。批注 PDF 没有生成：${stampError}`, true, 7000);
+          } else {
+            showToast(`✅ 已评级: ${s.name} → ${grade} (${GRADE_MAP[grade]}分) 并已保存批改副本！`);
+          }
+
+          updateGradeBadge(students[currentIndex]);
+
+          document.querySelectorAll('.grade-btn').forEach(btn => {
+            btn.classList.toggle('selected', btn.getAttribute('data-grade') === grade);
+          });
+
+          // Auto advance if enabled
+          if (autoAdvance) {
+            setTimeout(() => {
+              nextStudent();
+            }, 300);
+          }
+        }
+      } catch (e) {
+        showToast(`打分失败: ${e.message}`, true);
+      }
+    }
+
+    async function updateRemark() {
+      const s = students[currentIndex];
+      if (!s || !s.grade) return;
+      const remark = document.getElementById('remarkInput').value.trim();
+      await fetch(`/api/students/${s.id}/grade`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ grade: s.grade, remark: remark, auto_stamp: false })
+      });
+      s.remark = remark;
+      showToast('评语已保存');
+    }
+
+    function prevStudent() {
+      if (currentIndex > 0) {
+        currentIndex--;
+        loadCurrentStudent();
+      } else {
+        showToast('已经是第一位学生了');
+      }
+    }
+
+    function nextStudent() {
+      if (currentIndex < students.length - 1) {
+        currentIndex++;
+        loadCurrentStudent();
+      } else {
+        showToast('恭喜！所有学生批改完毕！');
+      }
+    }
+
+    function setLayout(mode) {
+      layoutMode = mode;
+      const container = document.getElementById('pagesContainer');
+      document.getElementById('btnLayoutSingle').classList.toggle('active', mode === 'single');
+      document.getElementById('btnLayoutGrid').classList.toggle('active', mode === 'grid');
+      if (mode === 'grid') {
+        container.classList.add('grid-2col');
+      } else {
+        container.classList.remove('grid-2col');
+      }
+      applyPageZoom();
+    }
+
+    // Zoom is a multiple of the left pane. 100% fills that pane; larger values scroll.
+    function changeZoom(delta) {
+      currentZoom = Math.max(0.45, Math.min(2.5, Math.round((currentZoom + delta) * 100) / 100));
+      const label = document.getElementById('zoomLevelLabel');
+      if (label) label.innerText = `${Math.round(currentZoom * 100)}%`;
+      applyPageZoom();
+    }
+
+    function resetZoom() {
+      currentZoom = 1.0;
+      const label = document.getElementById('zoomLevelLabel');
+      if (label) label.innerText = '100%';
+      applyPageZoom();
+    }
+
+    function applyPageZoom() {
+      const container = document.getElementById('pagesContainer');
+      if (!container) return;
+      const style = getComputedStyle(container);
+      const padX = (parseFloat(style.paddingLeft) || 0) + (parseFloat(style.paddingRight) || 0);
+      const cols = container.classList.contains('grid-2col') ? 2 : 1;
+      const gap = cols === 2 ? (parseFloat(style.columnGap) || 20) : 0;
+      const inner = Math.max(160, container.clientWidth - padX);
+      const base = (inner - gap * (cols - 1)) / cols;
+      const cardWidth = Math.max(140, Math.round(base * currentZoom));
+      container.style.setProperty('--page-card-width', cardWidth + 'px');
+      requestAnimationFrame(syncAnnotationScales);
+    }
+
+    // Rotate Control (Clean server-side rendering, no clipping!)
+    function rotatePages() {
+      currentRotation = (currentRotation + 90) % 360;
+      document.getElementById('rotateLabel').innerText = currentRotation === 0 ? '🔄 旋转 90°' : `🔄 旋转 (${currentRotation}°)`;
+      reloadCurrentPages();
+      showToast(`已旋转至 ${currentRotation}°`);
+    }
+
+    function showOriginalPages() {
+      const toggle = document.getElementById('previewStampedToggle');
+      if (toggle) toggle.checked = false;
+      reloadCurrentPages();
+    }
+
+    function openRawPdf() {
+      const s = students[currentIndex];
+      if (s && s.has_submission) {
+        const previewStamped = document.getElementById('previewStampedToggle').checked;
+        if (previewStamped && !s.has_graded_pdf) {
+          showToast('还没有已批改文件', true);
+          return;
+        }
+        const gradedParam = previewStamped ? '?graded=true' : '?graded=false';
+        window.open(`/api/students/${s.id}/pdf${gradedParam}`, '_blank');
+      }
+    }
+
+    async function syncToExcel() {
+      const btn = document.getElementById('syncExcelBtn');
+      btn.disabled = true;
+      btn.innerText = '⏳ 正在写入...';
+      try {
+        const res = await fetch('/api/sync', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`✅ 成功将 ${data.updated_count} 位学生成绩写入 Excel 并已自动备份！`);
+        } else {
+          showToast('❌ 同步失败', true);
+        }
+      } catch (e) {
+        showToast(`同步出错: ${e.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<span>💾 同步到 Excel</span>';
+      }
+    }
+
+    // Auto Zero Dialog
+    function confirmAutoZero() {
+      document.getElementById('confirmZeroModal').classList.add('active');
+    }
+    function closeConfirmZeroModal() {
+      document.getElementById('confirmZeroModal').classList.remove('active');
+    }
+    async function executeAutoZero() {
+      closeConfirmZeroModal();
+      try {
+        const res = await fetch('/api/auto-zero', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`✅ 已为 ${data.marked_count} 位未交学生记录 0 分！`);
+          await fetchStudents();
+          await fetchStats();
+          loadCurrentStudent();
+        }
+      } catch (e) {
+        showToast(`标记失败: ${e.message}`, true);
+      }
+    }
+
+    // Batch AI Modal
+    function openBatchAiModal() {
+      document.getElementById('batchAiModal').classList.add('active');
+    }
+    function closeBatchAiModal() {
+      document.getElementById('batchAiModal').classList.remove('active');
+    }
+    let bgPollTimer = null;
+
+    async function startBatchAi() {
+      const count = parseInt(document.getElementById('batchAiCountSelect').value, 10);
+      const force = document.getElementById('batchAiForceCheck') ? document.getElementById('batchAiForceCheck').checked : false;
+
+      closeBatchAiModal();
+      showToast('🚀 已在后台启动 Gemini 3.5 Flash 极速预评，绝不卡顿，您可正常批改！');
+
+      try {
+        const res = await fetch('/api/ai-batch-start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            limit: count > 0 ? count : null, 
+            force: force,
+            model: 'gemini-3.5-flash'
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          startBgStatusPolling();
+        } else {
+          showToast('❌ 启动失败: ' + (data.error || '未知错误'), true);
+        }
+      } catch (e) {
+        showToast('❌ 请求出错: ' + e.message, true);
+      }
+    }
+
+    async function resetBatchAi() {
+      if (!confirm('确定强制复位后台 AI 运行状态吗？如果当前后台任务卡住，将被强制解除复位。')) return;
+      try {
+        const res = await fetch('/api/ai-batch-reset', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || '已强制复位后台AI状态');
+        checkBgStatus();
+        closeBatchAiModal();
+      } catch (e) {
+        showToast('复位失败: ' + e.message, true);
+      }
+    }
+
+    async function retryFailedBatchAi() {
+      closeBatchAiModal();
+      showToast('🔄 正在启动断点续评，自动重试未成功的作业...');
+      try {
+        const res = await fetch('/api/ai-batch-retry-failed', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+          startBgStatusPolling();
+        } else {
+          showToast(data.error || '暂无需要重试的作业', true);
+        }
+      } catch (e) {
+        showToast('请求重试失败: ' + e.message, true);
+      }
+    }
+
+    async function stopBatchAi() {
+      try {
+        const res = await fetch('/api/ai-batch-stop', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || '已发送停止请求');
+      } catch (e) {
+        showToast('停止请求失败: ' + e.message, true);
+      }
+    }
+
+    function startBgStatusPolling() {
+      if (bgPollTimer) clearInterval(bgPollTimer);
+      checkBgStatus();
+      bgPollTimer = setInterval(checkBgStatus, 2500);
+    }
+
+    async function checkBgStatus() {
+      try {
+        const res = await fetch('/api/ai-batch-status');
+        const st = await res.json();
+        const aiRunningPill = document.getElementById('aiRunningPill');
+        const aiRunningCurrent = document.getElementById('aiRunningCurrent');
+
+        if (st.is_running) {
+          if (aiRunningPill) {
+            aiRunningPill.style.display = 'inline-flex';
+            if (aiRunningCurrent) {
+              const info = st.status_detail || (st.current_student_name ? `分析中: ${st.current_student_name}` : '');
+              aiRunningCurrent.innerText = `[${st.current}/${st.total}] ${info}`;
+              aiRunningCurrent.title = info;
+            }
+          }
+
+          // Dynamically refresh progress stats
+          fetchStats();
+
+          if (!bgPollTimer) {
+            bgPollTimer = setInterval(checkBgStatus, 2000);
+          }
+
+          // If current student on screen was just evaluated, silently update AI box without resetting scroll
+          const cur = students[currentIndex];
+          if (cur && cur.id === st.current_student_id) {
+            const sRes = await fetch(`/api/students/${cur.id}`);
+            const freshS = await sRes.json();
+            if (freshS && freshS.ai_suggestion && (!cur.ai_suggestion || JSON.stringify(cur.ai_suggestion) !== JSON.stringify(freshS.ai_suggestion))) {
+              cur.ai_suggestion = freshS.ai_suggestion;
+              renderAiSuggestions(freshS.ai_suggestion);
+            }
+          }
+        } else {
+          if (aiRunningPill && aiRunningPill.style.display !== 'none') {
+            aiRunningPill.style.display = 'none';
+            if (st.fail_count > 0) {
+              showToast(`⚠️ 后台AI预评结束: 成功 ${st.success_count} 份，剩余 ${st.fail_count} 份未成功（可点击菜单【重试未成功项】）`, true);
+            } else if (st.success_count > 0) {
+              showToast(`🎉 后台AI预评完成！全部成功预评 ${st.success_count} 份作业！`);
+            }
+            await fetchStudents();
+            await fetchStats();
+            loadCurrentStudent();
+          }
+          if (bgPollTimer) {
+            clearInterval(bgPollTimer);
+            bgPollTimer = null;
+          }
+        }
+      } catch (e) {
+        console.error("Check bg status error:", e);
+      }
+    }
+
+    // Keyboard navigation
+    function handleKeyDown(e) {
+      if (e.key === 'Escape' && pendingAiStamp) {
+        e.preventDefault();
+        cancelAiStamp();
+        showToast('已取消放置批注');
+        return;
+      }
+
+      // If typing in input, don't trigger shortcut
+      const tag = document.activeElement && document.activeElement.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        if (e.key === 'Enter') {
+          document.activeElement.blur();
+        }
+        return;
+      }
+
+      // Check number keys 1~9, 0, x
+      if (KEY_TO_GRADE[e.key]) {
+        e.preventDefault();
+        selectGrade(KEY_TO_GRADE[e.key]);
+        return;
+      }
+
+      // Navigation: [ or Left for prev, ] or Right for next
+      if (e.key === '[' || e.key === 'ArrowLeft') {
+        e.preventDefault();
+        prevStudent();
+      } else if (e.key === ']' || e.key === 'ArrowRight') {
+        e.preventDefault();
+        nextStudent();
+      } else if (e.key === 's' || e.key === 'S') {
+        syncToExcel();
+      } else if (e.key === 'a' || e.key === 'A') {
+        triggerAiGrading();
+      } else if (e.key === 'r' || e.key === 'R') {
+        rotatePages();
+      } else if (e.key === '=' || e.key === '+') {
+        changeZoom(0.15);
+      } else if (e.key === '-') {
+        changeZoom(-0.15);
+      }
+    }
+
+    // Solution Drawer
+    async function preloadSolutionPages() {
+      try {
+        const res = await fetch('/api/solution/pages');
+        const data = await res.json();
+        const container = document.getElementById('solutionPagesContainer');
+        container.innerHTML = '';
+        for (let i = 0; i < data.page_count; i++) {
+          const card = document.createElement('div');
+          card.className = 'page-card';
+          card.innerHTML = `
+            <div class="page-header-bar">
+              <span>标准解答 • 第 ${i + 1} 页</span>
+            </div>
+            <img class="page-img" src="/api/solution/page/${i}?dpi=130" loading="lazy">
+          `;
+          container.appendChild(card);
+        }
+      } catch (e) {
+        console.error("Failed to preload solution:", e);
+      }
+    }
+
+    function openSolutionDrawer() {
+      document.getElementById('solutionDrawer').classList.add('active');
+    }
+
+    function closeSolutionDrawer(e) {
+      if (!e || e.target === document.getElementById('solutionDrawer') || e.target.closest('button')) {
+        document.getElementById('solutionDrawer').classList.remove('active');
+      }
+    }
+
+    // Student List Modal
+    async function openStudentListModal() {
+      document.getElementById('studentListModal').classList.add('active');
+      await fetchStudents();
+      renderModalList();
+    }
+
+    function closeStudentListModal(e) {
+      if (!e || e.target === document.getElementById('studentListModal')) {
+        document.getElementById('studentListModal').classList.remove('active');
+      }
+    }
+
+    async function refreshAudit() {
+      const btn = document.getElementById('btnAudit');
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/audit-progress', { method: 'POST' });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.detail || '核对失败');
+        await fetchStudents();
+        renderModalList();
+        if (students[currentIndex]) updateGradeBadge(students[currentIndex]);
+        const fixed = data.stamp_flag_fixed ? `，并修正了 ${data.stamp_flag_fixed} 条盖章标记` : '';
+        showToast(`已核对 ${data.total} 人：有分数 ${data.scored_count}，有批注 PDF ${data.graded_pdf_count}${fixed}`);
+      } catch (e) {
+        showToast('重新统计失败: ' + e.message, true);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function renderModalList() {
+      const q = document.getElementById('modalSearchInput').value.trim().toLowerCase();
+      const subclassFilter = document.getElementById('modalSubclassFilter').value;
+      const filter = document.getElementById('modalFilter').value;
+      const listEl = document.getElementById('modalStudentList');
+      const summary = document.getElementById('auditSummary');
+
+      const scored = students.filter(studentHasScore).length;
+      const pdfs = students.filter(studentHasPdf).length;
+      const gap = students.filter(s => studentHasScore(s) && s.has_submission && !studentHasPdf(s)).length;
+      if (summary) {
+        summary.innerText = `有分数 ${scored} 人 · 有批注 PDF ${pdfs} 人 · 有分数但还没有批注 PDF ${gap} 人`;
+      }
+
+      let filtered = students.filter(s => {
+        if (q && !s.name.toLowerCase().includes(q) && !(s.uni_no || '').toLowerCase().includes(q)) return false;
+        if (subclassFilter !== 'all' && s.subclass !== subclassFilter) return false;
+        if (filter === 'pending' && (studentHasScore(s) || !s.has_submission)) return false;
+        if (filter === 'graded' && !studentHasScore(s)) return false;
+        if (filter === 'score_only' && !(studentHasScore(s) && s.has_submission && !studentHasPdf(s))) return false;
+        if (filter === 'stamped' && !studentHasPdf(s)) return false;
+        if (filter === 'unsubmitted' && s.has_submission) return false;
+        return true;
+      });
+
+      listEl.innerHTML = '';
+      filtered.forEach(s => {
+        const item = document.createElement('div');
+        item.className = 'modal-item' + (s.index === currentIndex ? ' active' : '');
+        item.onclick = () => {
+          currentIndex = s.index;
+          loadCurrentStudent();
+          closeStudentListModal(null);
+        };
+
+        const scoreBit = studentHasScore(s)
+          ? `<span style="color:#34d399; font-weight:700;">${s.grade} (${s.score}分)</span>`
+          : (s.has_submission
+              ? '<span style="color:#94a3b8;">无分数</span>'
+              : '<span style="color:#f87171;">未交</span>');
+        const pdfBit = s.has_submission
+          ? (studentHasPdf(s)
+              ? '<span style="color:#38bdf8;">有批注PDF</span>'
+              : '<span style="color:#fbbf24;">无批注PDF</span>')
+          : '<span style="color:#64748b;">无作业</span>';
+        const regradeBtn = s.has_submission
+          ? `<button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="event.stopPropagation(); startRegrade(${s.index})">重新批改</button>`
+          : '';
+
+        item.innerHTML = `
+          <div style="min-width: 0;">
+            <strong>${s.name}</strong>
+            <span style="font-size: 12px; color: var(--text-muted); margin-left: 8px;">${s.uni_no || ''} (${s.subclass || '-'}班)</span>
+          </div>
+          <div style="display: flex; align-items: center; gap: 12px; font-size: 12.5px; margin-left: 16px;">
+            ${scoreBit}
+            ${pdfBit}
+            ${regradeBtn}
+          </div>
+        `;
+        listEl.appendChild(item);
+      });
+    }
+
+    let toastTimer = null;
+    function showToast(msg, isError = false, duration = 1800) {
+      const toast = document.getElementById('toast');
+      toast.innerText = msg;
+      toast.style.background = isError ? '#ef4444' : '#0284c7';
+      toast.classList.add('show');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.remove('show');
+      }, duration);
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
