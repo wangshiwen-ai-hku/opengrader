@@ -14,13 +14,43 @@ USD_TO_CNY = 7.25
 # Pricing metadata per model (USD per 1,000,000 tokens unless specified)
 MODEL_PRICING: Dict[str, Dict[str, Any]] = {
     # ---------------- Google Gemini ----------------
+    "gemini-3.5-flash": {
+        "provider": "Google",
+        "name": "Gemini 3.5 Flash (默认 · 高能效)",
+        "prompt_per_m": 0.08,
+        "completion_per_m": 0.32,
+        "tokens_per_image": 258,
+        "notes": "极速高精度推理，数学推导与符号定位最佳平衡",
+        "speed": "⚡⚡⚡⚡⚡",
+        "accuracy": "⭐⭐⭐⭐⭐"
+    },
+    "gemini-3.7-flash": {
+        "provider": "Google",
+        "name": "Gemini 3.7 Flash (思考级推理)",
+        "prompt_per_m": 0.12,
+        "completion_per_m": 0.48,
+        "tokens_per_image": 258,
+        "notes": "支持深度思维链（Thinking），复杂题审校能力极强",
+        "speed": "⚡⚡⚡⚡",
+        "accuracy": "⭐⭐⭐⭐⭐+"
+    },
+    "gemini-3.1-pro-preview": {
+        "provider": "Google",
+        "name": "Gemini 3.1 Pro Preview (严谨校验级)",
+        "prompt_per_m": 1.25,
+        "completion_per_m": 5.00,
+        "tokens_per_image": 258,
+        "notes": "顶尖旗舰大模型，严苛数学证明与解题合法性仲裁",
+        "speed": "⚡⚡⚡",
+        "accuracy": "⭐⭐⭐⭐⭐++"
+    },
     "gemini-2.5-flash": {
         "provider": "Google",
-        "name": "Gemini 2.5 Flash (Recommended)",
-        "prompt_per_m": 0.075,      # $0.075 / 1M tokens
-        "completion_per_m": 0.30,   # $0.30 / 1M tokens
-        "tokens_per_image": 258,    # Fixed 258 tokens per image
-        "notes": "极速、极低成本、多模态表现卓越",
+        "name": "Gemini 2.5 Flash",
+        "prompt_per_m": 0.075,
+        "completion_per_m": 0.30,
+        "tokens_per_image": 258,
+        "notes": "上一代成熟极速多模态",
         "speed": "⚡⚡⚡⚡⚡",
         "accuracy": "⭐⭐⭐⭐⭐"
     },

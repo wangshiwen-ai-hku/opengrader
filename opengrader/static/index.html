@@ -64,23 +64,69 @@
     header {
       background: var(--bg-secondary);
       border-bottom: 1px solid var(--border-color);
-      padding: 6px 16px;
+      padding: 6px 14px;
       display: flex;
       align-items: center;
       justify-content: space-between;
       height: 52px;
       z-index: 20;
-      gap: 12px;
+      gap: 10px;
       white-space: nowrap;
-      flex-wrap: nowrap;
       user-select: none;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scrollbar-width: none;
+    }
+    header::-webkit-scrollbar {
+      display: none;
     }
 
     .top-controls {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 8px;
       flex-wrap: nowrap;
+    }
+
+    /* Dropdown menu for secondary tools */
+    .dropdown {
+      position: relative;
+      display: inline-block;
+    }
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      right: 0;
+      top: 100%;
+      margin-top: 6px;
+      background: #1e293b;
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 8px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+      min-width: 180px;
+      z-index: 100;
+      padding: 6px 0;
+    }
+    .dropdown-menu.show {
+      display: block;
+    }
+    .dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 8px 14px;
+      background: none;
+      border: none;
+      color: #cbd5e1;
+      font-size: 12px;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .dropdown-item:hover {
+      background: rgba(56, 189, 248, 0.15);
+      color: #38bdf8;
     }
 
     .progress-box {
@@ -1307,10 +1353,11 @@
 <body>
 
   <!-- Header: Removed front title, added Dual Progress Bars (Confirmed & AI Pre-grade) -->
+  <!-- Header: Streamlined, never overflows horizontally -->
   <header>
-    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: nowrap;">
+    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0;">
       <!-- Progress 1: Confirmed by teacher -->
-      <div class="progress-box confirmed-box" title="这里只统计已经有分数的人数。批注 PDF 是否写好，打开学生名单看每一行，或点「重新统计」。">
+      <div class="progress-box confirmed-box" title="这里只统计已经有分数的人数。批注 PDF 是否写好，打开学生名单看每一行。">
         <span class="prog-label">✅ 已确认:</span>
         <div class="progress-bar-bg">
           <div id="progFill" class="progress-bar-fill fill-green"></div>
@@ -1319,7 +1366,7 @@
       </div>
 
       <!-- Progress 2: Background AI pre-graded -->
-      <div class="progress-box ai-prog-box" title="后台 Gemini 2.5 Flash 预判总进度">
+      <div class="progress-box ai-prog-box" title="后台 AI 预判总进度">
         <span class="prog-label">🤖 AI预批:</span>
         <div class="progress-bar-bg">
           <div id="aiProgFill" class="progress-bar-fill fill-purple"></div>
@@ -1329,15 +1376,20 @@
         <!-- Live background status indicator when actively running -->
         <div id="aiRunningPill" style="display:none; align-items:center; gap:6px; margin-left:4px;">
           <span class="spinner" style="border-top-color:#c084fc; width:10px; height:10px;"></span>
-          <span id="aiRunningCurrent" style="font-size:11px; color:#c7d2fe; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <span id="aiRunningCurrent" style="font-size:11px; color:#c7d2fe; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
           <button onclick="stopBatchAi()" class="btn-stop-mini" title="停止后台AI预批">⏹ 停止</button>
           <button onclick="resetBatchAi()" class="btn-stop-mini" style="background:rgba(239,68,68,0.25);color:#fca5a5;border:1px solid rgba(239,68,68,0.5);" title="卡住时点击强制复位状态">⚡复位</button>
         </div>
       </div>
     </div>
 
-    <!-- Right Controls -->
+    <!-- Right Controls: Always fits within any laptop screen -->
     <div class="top-controls">
+      <!-- 👥 学生列表 is FRONT AND CENTER, highlighted with keyboard shortcut (L) -->
+      <button class="btn btn-primary" onclick="openStudentListModal()" title="快捷键: L (随时随地按 L 键打开或关闭)" style="font-weight: 600; padding: 5px 12px; background: #2563eb; border-color: #3b82f6;">
+        <span>👥 学生列表 (L)</span>
+      </button>
+
       <!-- Assignment Column Selector -->
       <div class="column-selector-box" title="选择当前作业打分并写入 Excel 的目标列">
         <span style="font-size: 11px; font-weight: 600; color: #a5b4fc;">🎯 登记列:</span>
@@ -1346,42 +1398,47 @@
         </select>
       </div>
 
-      <label class="toggle-switch" title="评分后自动切换至下一位学生 (延迟0.25s)">
-        <input type="checkbox" id="autoAdvanceToggle" checked>
-        <span>⚡ 自动下一位</span>
-      </label>
-
-      <button class="btn btn-purple" onclick="openBatchAiModal()" title="后台异步调用 Gemini 2.5 Flash 预判作业，不阻塞界面操作">
-        <span>🚀 批量 AI 预评分</span>
-      </button>
-
-      <button class="btn btn-red" onclick="confirmAutoZero()" title="将所有未提交作业的学生标记为 0 分 (缺交)">
-        <span>❌ 标记缺交0分</span>
-      </button>
-
-      <button class="btn btn-green" id="syncExcelBtn" onclick="syncToExcel()" title="将成绩安全写入 Excel (Sheet 'Assignment Score')">
-        <span>💾 同步到 Excel</span>
-      </button>
-
-      <button class="btn" style="background: rgba(168, 85, 247, 0.18); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35);" id="packZipBtn" onclick="openPackModal()" title="清理文件夹、PDF极致瘦身并打包为 LMS ZIP 归档">
-        <span>📦 打包归档 (ZIP)</span>
-      </button>
-
-      <button class="btn" style="background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);" onclick="openPricingModal()" title="查看多模态AI计费对比与各模型成本估算">
-        <span>💰 计费预估</span>
-      </button>
-
-      <button class="btn" id="privacyToggleBtn" onclick="togglePrivacyMode()" title="开启/关闭学生个人隐私信息打码（演示、录屏防泄露）">
-        <span id="privacyBtnIcon">🔒</span> <span id="privacyBtnText">隐私模式</span>
-      </button>
-
+      <!-- Reference Answer Button -->
       <button class="btn" id="solutionDrawerBtn" onclick="openSolutionDrawer()" title="查看标准答案与解析">
         <span>📖 标准答案</span>
       </button>
 
-      <button class="btn" onclick="openStudentListModal()">
-        <span>👥 学生列表</span>
+      <!-- Batch AI Button -->
+      <button class="btn btn-purple" onclick="openBatchAiModal()" title="后台异步调用多模态大模型批量预判">
+        <span>🚀 批量预判</span>
       </button>
+
+      <!-- Sync to Excel -->
+      <button class="btn btn-green" id="syncExcelBtn" onclick="syncToExcel()" title="将成绩安全写入 Excel (Sheet 'Assignment Score')">
+        <span>💾 同步Excel</span>
+      </button>
+
+      <!-- Auto Advance Toggle -->
+      <label class="toggle-switch" title="评分后自动切换至下一位学生 (延迟0.25s)" style="font-size: 11.5px;">
+        <input type="checkbox" id="autoAdvanceToggle" checked>
+        <span>⚡ 自动下一位</span>
+      </label>
+
+      <!-- ⚙️ 更多管理工具下拉菜单 -->
+      <div class="dropdown" id="moreToolsDropdown">
+        <button class="btn" onclick="toggleMoreToolsMenu(event)" title="更多管理工具（缺交赋0、打包归档、计费预估、隐私打码）" style="background: rgba(255,255,255,0.06); padding: 5px 10px;">
+          <span>⚙️ 更多 ▾</span>
+        </button>
+        <div class="dropdown-menu" id="moreToolsMenu">
+          <button class="dropdown-item" onclick="confirmAutoZero()">
+            <span>❌ 标记缺交0分</span>
+          </button>
+          <button class="dropdown-item" id="packZipBtn" onclick="openPackModal()">
+            <span>📦 打包归档 (ZIP瘦身)</span>
+          </button>
+          <button class="dropdown-item" onclick="openPricingModal()">
+            <span>💰 各模型计费预估</span>
+          </button>
+          <button class="dropdown-item" id="privacyToggleBtn" onclick="togglePrivacyMode()">
+            <span id="privacyBtnIcon">🔒</span> <span id="privacyBtnText">开启隐私打码模式</span>
+          </button>
+        </div>
+      </div>
     </div>
   </header>
 
@@ -1464,9 +1521,9 @@
           <div class="sidebar-top-group">
             <span class="sidebar-top-label">面板占比:</span>
             <div class="ratio-btn-group">
-              <button class="ratio-btn" onclick="setSidebarRatio(0.333)" id="btnRatio33" title="窄面板 (1/3)">1/3</button>
-              <button class="ratio-btn" onclick="setSidebarRatio(0.50)" id="btnRatio50" title="对半平分 (1/2)">1/2</button>
-              <button class="ratio-btn active" onclick="setSidebarRatio(0.666)" id="btnRatio67" title="默认大面板 (2/3)">2/3</button>
+              <button class="ratio-btn active" onclick="setSidebarRatio(0.38)" id="btnRatio33" title="推荐标准面板 (38%)">标准 (38%)</button>
+              <button class="ratio-btn" onclick="setSidebarRatio(0.50)" id="btnRatio50" title="对半平分 (50%)">1/2</button>
+              <button class="ratio-btn" onclick="setSidebarRatio(0.666)" id="btnRatio67" title="大面板 (67%)">大 (67%)</button>
             </div>
           </div>
           <div class="sidebar-top-group">
@@ -1480,9 +1537,14 @@
         </div>
 
         <div class="student-card">
-          <div class="student-name">
-            <span id="stName">加载中...</span>
-            <span id="stNo" style="font-size: 16px; color: var(--accent); font-weight: 700;">#1</span>
+          <div class="student-name" style="display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span id="stName">加载中...</span>
+              <span id="stNo" style="font-size: 16px; color: var(--accent); font-weight: 700;">#1</span>
+            </div>
+            <button class="btn" style="padding: 3px 8px; font-size: 11.5px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);" onclick="openStudentListModal()" title="查看全部名单或切换学生 (快捷键: L)">
+              👥 换人/名单 (L)
+            </button>
           </div>
         <div class="student-meta">
           <div>学号: <span id="stUniNo" style="color: #fff; font-weight: 500;">-</span> • 班级: <span id="stSubclass">-</span></div>
@@ -1501,9 +1563,11 @@
             <div class="ai-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <span>🤖 多模态 AI 智能判卷</span>
               <select id="aiModelSelect" class="form-select-sm" style="background: rgba(30, 41, 59, 0.95); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;" onchange="updateModelPricingHint()">
-                <option value="gemini-2.5-flash" selected>Gemini 2.5 Flash (推荐 • 极速)</option>
-                <option value="gemini-1.5-pro">Gemini 1.5 Pro (强逻辑)</option>
-                <option value="gemini-2.0-flash">Gemini 2.0 Flash (下一代极速)</option>
+                <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (默认 • 极速高能效)</option>
+                <option value="gemini-3.7-flash">Gemini 3.7 Flash (思考级推理)</option>
+                <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨校验级)</option>
+                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
                 <option value="gpt-4o-mini">OpenAI GPT-4o-mini (~0.014 HKD)</option>
                 <option value="gpt-4o">OpenAI GPT-4o (旗舰全能)</option>
                 <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet (学术推理标杆)</option>
@@ -1512,7 +1576,7 @@
                 <option value="moonshot-v1-8k-vision-preview">Kimi Vision (国内直连)</option>
                 <option value="deepseek-chat">DeepSeek-V3 (多模态路由)</option>
               </select>
-              <span id="modelPriceTag" style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估: ~1.0 HKD/份</span>
+              <span id="modelPriceTag" style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估: ~0.005 HKD/份</span>
             </div>
             <div style="display: flex; gap: 8px; align-items: center;">
               <button class="btn" style="padding: 5px 10px; font-size: 12.5px; background: rgba(255,255,255,0.06);" onclick="clearCurrentAiSuggestion()" title="清除当前学生的AI建议缓存">
@@ -1684,7 +1748,15 @@
         正在检测标准答案与题目卷...
       </div>
       <div style="margin-bottom: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-        <label style="font-size: 13px; font-weight: 600;">预评数量:</label>
+        <label style="font-size: 13px; font-weight: 600;">批改模型:</label>
+        <select id="batchAiModelSelect" style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px; font-size: 12.5px;">
+          <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (极速高能效 · 推荐)</option>
+          <option value="gemini-3.7-flash">Gemini 3.7 Flash (思考级推理 · 极高精度)</option>
+          <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨校验级)</option>
+          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+        </select>
+
+        <label style="font-size: 13px; font-weight: 600; margin-left: 8px;">预评数量:</label>
         <select id="batchAiCountSelect" style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px;">
           <option value="10">接下来 10 位</option>
           <option value="25" selected>接下来 25 位</option>
@@ -1938,12 +2010,12 @@
       let startX = 0;
       let startWidth = 0;
 
-      // Restore saved width or default to 2/3 (66.6%)
+      // Restore saved width or default to standard 38%
       const savedWidth = localStorage.getItem('math1009_sidebar_width');
       if (savedWidth) {
         setSidebarWidth(savedWidth, false);
       } else {
-        setSidebarRatio(0.666, false);
+        setSidebarRatio(0.38, false);
       }
 
       function onPointerDown(clientX) {
@@ -2000,9 +2072,9 @@
       }, { passive: true });
       window.addEventListener('touchend', onPointerUp);
 
-      // Double-click to reset to 2/3
+      // Double-click to reset to standard 38%
       resizer.addEventListener('dblclick', () => {
-        setSidebarRatio(0.666);
+        setSidebarRatio(0.38);
       });
 
       // Window resize adaptation
@@ -2860,9 +2932,11 @@
       if (!tag) return;
       
       const hints = {
-        'gemini-2.5-flash': '预估: ~1.0 HKD/份',
-        'gemini-1.5-pro': '预估: ~3.5 HKD/份',
-        'gemini-2.0-flash': '预估: ~0.8 HKD/份',
+        'gemini-3.5-flash': '预估: ~0.005 HKD/份 (极速)',
+        'gemini-3.7-flash': '预估: ~0.009 HKD/份 (深度推理)',
+        'gemini-3.1-pro-preview': '预估: ~0.08 HKD/份 (严谨校验)',
+        'gemini-2.5-flash': '预估: ~0.005 HKD/份',
+        'gemini-1.5-pro': '预估: ~0.08 HKD/份',
         'gpt-4o-mini': '预估: ~0.014 HKD/份 (超低)',
         'gpt-4o': '预估: ~0.23 HKD/份',
         'claude-3-5-sonnet-20241022': '预估: ~0.47 HKD/份',
@@ -3251,12 +3325,13 @@
     async function startBatchAi() {
       const count = parseInt(document.getElementById('batchAiCountSelect').value, 10);
       const force = document.getElementById('batchAiForceCheck') ? document.getElementById('batchAiForceCheck').checked : false;
+      const modelSelect = document.getElementById('batchAiModelSelect');
+      const activeModel = modelSelect ? modelSelect.value : ((serverConfig && serverConfig.default_model) || 'gemini-3.5-flash');
 
       closeBatchAiModal();
-      showToast('🚀 已在后台启动 Gemini 2.5 Flash 极速预评，绝不卡顿，您可正常批改！');
+      showToast(`🚀 已在后台启动 [${activeModel}] 极速预评，绝不卡顿，您可正常批改！`);
 
       try {
-        const activeModel = (serverConfig && serverConfig.default_model) || 'gemini-2.5-flash';
         const res = await fetch('/api/ai-batch-start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -3416,6 +3491,13 @@
         triggerAiGrading();
       } else if (e.key === 'r' || e.key === 'R') {
         rotatePages();
+      } else if (e.key === 'l' || e.key === 'L') {
+        const modal = document.getElementById('studentListModal');
+        if (modal && modal.classList.contains('active')) {
+          closeStudentListModal(null);
+        } else {
+          openStudentListModal();
+        }
       } else if (e.key === '=' || e.key === '+') {
         changeZoom(0.15);
       } else if (e.key === '-') {
@@ -3496,6 +3578,24 @@
       }
     }
 
+    // More Tools Dropdown Menu
+    function toggleMoreToolsMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('moreToolsMenu');
+      if (menu) {
+        menu.classList.toggle('show');
+      }
+    }
+
+    // Close more tools dropdown when clicking outside
+    window.addEventListener('click', (e) => {
+      const menu = document.getElementById('moreToolsMenu');
+      if (menu && menu.classList.contains('show')) {
+        if (!e.target.closest('#moreToolsDropdown')) {
+          menu.classList.remove('show');
+        }
+      }
+    });
 
     // Student List Modal
     async function openStudentListModal() {

@@ -260,4 +260,4 @@ PORT = int(os.environ.get("GRADER_PORT", "8765"))
 AUTO_OPEN_BROWSER = os.environ.get("AUTO_OPEN_BROWSER", "true").lower() in ("true", "1", "yes")
 
 # AI Model Config
-DEFAULT_AI_MODEL = os.environ.get("DEFAULT_AI_MODEL", "gemini-2.5-flash")
+DEFAULT_AI_MODEL = os.environ.get("DEFAULT_AI_MODEL", "gemini-3.5-flash")
