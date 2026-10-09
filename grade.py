@@ -15,7 +15,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 REQUIREMENTS = ROOT / "requirements.txt"
-CORE_IMPORTS = ("pymupdf", "fastapi", "uvicorn", "openpyxl", "httpx")
+CORE_IMPORTS = ("pymupdf", "fastapi", "uvicorn", "openpyxl", "httpx", "PIL")
 
 def _missing_core():
     missing = []

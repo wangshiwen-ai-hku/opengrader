@@ -11,6 +11,8 @@ class GeminiProvider(BaseAIProvider):
     Supports either direct AI Studio API key or Google Cloud Vertex AI credentials.
     """
     def __init__(self, model_name: str = "gemini-2.5-flash", api_key: Optional[str] = None):
+        if model_name and ("3.5" in model_name or "3-5" in model_name):
+            model_name = "gemini-2.5-flash"
         super().__init__(model_name=model_name, api_key=api_key or os.environ.get("GEMINI_API_KEY"))
         self._client = None
 

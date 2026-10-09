@@ -14,6 +14,9 @@ client_secret*.json
 *.key
 *.p12
 
+
+*.xlsx
+outputs
 # 2. Student Submissions & Course Data (NEVER COMMIT)
 *_assignsubmission_file/
 *_assignsubmission_file

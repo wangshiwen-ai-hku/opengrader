@@ -61,6 +61,11 @@ def render_page_safe_jpgs(page, max_dim: int = 1600) -> List[bytes]:
         pix = page.get_pixmap(matrix=mat, alpha=False)
         return [pix.tobytes("jpg")]
 
+def clear_reference_cache():
+    global _cached_q_images, _cached_sol_images
+    _cached_q_images = None
+    _cached_sol_images = None
+
 def get_question_and_solution_images() -> Tuple[List[bytes], List[bytes]]:
     global _cached_q_images, _cached_sol_images
     if _cached_q_images is not None and _cached_sol_images is not None:
@@ -68,34 +73,49 @@ def get_question_and_solution_images() -> Tuple[List[bytes], List[bytes]]:
 
     import pymupdf
 
+    q_pdf = config.get_question_pdf()
     q_imgs = []
-    if config.QUESTIONS_PDF.exists():
-        q_doc = pymupdf.open(str(config.QUESTIONS_PDF))
+    if q_pdf.exists():
+        q_doc = pymupdf.open(str(q_pdf))
         for page in q_doc:
             q_imgs.extend(render_page_safe_jpgs(page, max_dim=1500))
         q_doc.close()
+        print(f"📖 [OpenGrader] Loaded Question Paper: {q_pdf.name} ({len(q_imgs)} pages)")
+    else:
+        print(f"⚠️ [OpenGrader Warning] No Question Paper PDF detected in {config.WORK_DIR}")
 
+    sol_pdf = config.get_solution_pdf()
     sol_imgs = []
-    if config.SOLUTION_PDF.exists():
-        sol_doc = pymupdf.open(str(config.SOLUTION_PDF))
+    if sol_pdf.exists():
+        sol_doc = pymupdf.open(str(sol_pdf))
         for page in sol_doc:
             sol_imgs.extend(render_page_safe_jpgs(page, max_dim=1500))
         sol_doc.close()
+        print(f"📖 [OpenGrader] Loaded Official Solution Key: {sol_pdf.name} ({len(sol_imgs)} pages)")
+    else:
+        print(f"⚠️ [OpenGrader Warning] No Solution Key PDF detected in {config.WORK_DIR}")
 
     _cached_q_images = q_imgs
     _cached_sol_images = sol_imgs
     return q_imgs, sol_imgs
 
-def build_grading_prompt(student_name: str, uni_no: str, page_count: int) -> str:
+
+def build_grading_prompt(student_name: str, uni_no: str, page_count: int, has_q: bool = False, has_sol: bool = False) -> str:
     course = getattr(config, "COURSE_NAME", "MATH1009")
-    assignment = getattr(config, "ASSIGNMENT_NAME", "Assignment 1")
+    assignment = getattr(config, "ASSIGNMENT_NAME", "Assignment 2")
+
+    ref_instructions = (
+        "1. Carefully compare the student's handwritten solutions against the provided Question Paper and Official Solution Key."
+        if (has_q or has_sol) else
+        "1. Standard Question Paper and Official Solution Key are not provided. Evaluate the student's handwritten solutions directly based on university mathematics principles, correctness of step-by-step algebraic derivations, formula applications, and answer accuracy."
+    )
 
     return f"""
 You are an expert university Teaching Assistant grading {course} ({assignment}).
 Student: {student_name} (ID: {uni_no}). Total submitted pages: {page_count}.
 
 TASK & OBJECTIVE GRADING:
-1. Carefully compare the student's handwritten solutions against the provided Question Paper and Official Solution Key.
+{ref_instructions}
 2. Check mathematical reasoning, derivations, formula applications, graphs, and final answers.
 3. Be fair and objective:
    - Apply benefit of the doubt for minor notation slips if the mathematical result and reasoning are solid.
@@ -191,7 +211,13 @@ def grade_student(
         st_imgs.extend(render_page_safe_jpgs(page, max_dim=1600))
     doc_st.close()
 
-    prompt = build_grading_prompt(s["name"], str(s.get("uni_no", "")), page_count)
+    prompt = build_grading_prompt(
+        s["name"], 
+        str(s.get("uni_no", "")), 
+        page_count,
+        has_q=bool(q_imgs),
+        has_sol=bool(sol_imgs)
+    )
 
     data = provider.grade_submission(
         student_info=s,

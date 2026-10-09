@@ -97,13 +97,29 @@ def find_solution_pdf(work_dir: Path) -> Path:
         if p.exists():
             return p
 
-    for pattern in ("*solution*.pdf", "*answer*.pdf", "*key*.pdf", "*ans*.pdf"):
-        matches = list(work_dir.glob(pattern))
-        if matches:
-            return matches[0]
-        p_matches = list(work_dir.parent.glob(pattern))
-        if p_matches:
-            return p_matches[0]
+    assign_name = os.environ.get("ASSIGNMENT_NAME", "Assignment 2").lower()
+    assign_num = "".join(c for c in assign_name if c.isdigit()) or "2"
+    course_name = os.environ.get("COURSE_NAME", "MATH1009").lower()
+    course_code = "".join(c for c in course_name if c.isdigit()) or "1009"
+
+    import re
+
+    # Priority 1: Match within work_dir
+    for f in sorted(work_dir.glob("*.pdf")):
+        if f.name.startswith("."):
+            continue
+        nm = f.stem.lower()
+        if any(k in nm for k in ("sol", "ans", "key")):
+            return f
+
+    # Priority 2: Match within parent dir ONLY if explicitly matching course AND assignment
+    for f in sorted(work_dir.parent.glob("*.pdf")):
+        if f.name.startswith("."):
+            continue
+        nm = f.stem.lower()
+        if (course_code in nm or course_name in nm) and any(k in nm for k in ("sol", "ans", "key")):
+            if re.search(rf"\b(a|assignment|hw)\s*0*{assign_num}\b", nm) or f"{assign_num}" in nm:
+                return f
 
     return work_dir / "Solution.pdf"
 
@@ -117,23 +133,48 @@ def find_question_pdf(work_dir: Path) -> Path:
         if p.exists():
             return p
 
+    assign_name = os.environ.get("ASSIGNMENT_NAME", "Assignment 2").lower()
+    assign_num = "".join(c for c in assign_name if c.isdigit()) or "2"
+    course_name = os.environ.get("COURSE_NAME", "MATH1009").lower()
+    course_code = "".join(c for c in course_name if c.isdigit()) or "1009"
     sol_name = find_solution_pdf(work_dir).name.lower()
-    for pattern in ("*assignment*.pdf", "*question*.pdf", "*hw*.pdf", "*paper*.pdf"):
-        matches = [f for f in work_dir.glob(pattern) if f.name.lower() != sol_name]
-        if matches:
-            return matches[0]
-        p_matches = [f for f in work_dir.parent.glob(pattern) if f.name.lower() != sol_name]
-        if p_matches:
-            return p_matches[0]
+
+    import re
+
+    # Priority 1: Match within work_dir
+    for f in sorted(work_dir.glob("*.pdf")):
+        if f.name.startswith(".") or f.name.lower() == sol_name:
+            continue
+        nm = f.stem.lower()
+        if not any(k in nm for k in ("sol", "ans", "key")) and any(k in nm for k in ("question", "assignment", "hw", "paper")):
+            return f
+
+    # Priority 2: Match in parent dir with strict course code AND assignment number
+    for f in sorted(work_dir.parent.glob("*.pdf")):
+        if f.name.startswith(".") or f.name.lower() == sol_name:
+            continue
+        nm = f.stem.lower()
+        if (course_code in nm or course_name in nm) and not any(k in nm for k in ("sol", "ans", "key")):
+            if re.search(rf"\b(a|assignment|hw)\s*0*{assign_num}\b", nm):
+                return f
 
     return work_dir / "Assignment.pdf"
 
-SOLUTION_PDF = find_solution_pdf(WORK_DIR)
-QUESTIONS_PDF = find_question_pdf(WORK_DIR)
+
+
+def get_solution_pdf() -> Path:
+    return find_solution_pdf(WORK_DIR)
+
+def get_question_pdf() -> Path:
+    return find_question_pdf(WORK_DIR)
+
+SOLUTION_PDF = get_solution_pdf()
+QUESTIONS_PDF = get_question_pdf()
+
 
 # Course and Assignment Meta
 COURSE_NAME = os.environ.get("COURSE_NAME", "MATH1009")
-ASSIGNMENT_NAME = os.environ.get("ASSIGNMENT_NAME", "Assignment 1")
+ASSIGNMENT_NAME = os.environ.get("ASSIGNMENT_NAME", "Assignment 2")
 
 # Sheet & Columns Config
 SHEET_NAME = os.environ.get("EXCEL_SHEET_NAME", "Assignment Score")
@@ -147,8 +188,41 @@ COL_SUBCLASS = int(os.environ.get("COL_SUBCLASS", "4"))   # D
 COL_EMAIL = int(os.environ.get("COL_EMAIL", "5"))         # E
 COL_A1_SCORE = int(os.environ.get("COL_A1_SCORE", "6"))   # F
 COL_A2_SCORE = int(os.environ.get("COL_A2_SCORE", "7"))   # G
+COL_A3_SCORE = int(os.environ.get("COL_A3_SCORE", "8"))   # H
+COL_A4_SCORE = int(os.environ.get("COL_A4_SCORE", "9"))   # I
+COL_A5_SCORE = int(os.environ.get("COL_A5_SCORE", "10"))  # J
 COL_TOTAL = int(os.environ.get("COL_TOTAL", "11"))        # K
 COL_REMARK = int(os.environ.get("COL_REMARK", "12"))      # L
+
+def get_default_score_col() -> int:
+    env_col = os.environ.get("TARGET_SCORE_COL") or os.environ.get("COL_SCORE")
+    if env_col:
+        try:
+            return int(env_col)
+        except ValueError:
+            pass
+    assign_name = os.environ.get("ASSIGNMENT_NAME", "Assignment 2").lower()
+    if "2" in assign_name:
+        return COL_A2_SCORE
+    elif "3" in assign_name:
+        return COL_A3_SCORE
+    elif "4" in assign_name:
+        return COL_A4_SCORE
+    elif "5" in assign_name:
+        return COL_A5_SCORE
+    elif "1" in assign_name:
+        return COL_A1_SCORE
+    return COL_A2_SCORE
+
+TARGET_SCORE_COL = get_default_score_col()
+COL_SCORE = TARGET_SCORE_COL
+
+def set_active_score_col(col: int, assignment_name: Optional[str] = None):
+    global TARGET_SCORE_COL, COL_SCORE, ASSIGNMENT_NAME
+    TARGET_SCORE_COL = int(col)
+    COL_SCORE = int(col)
+    if assignment_name:
+        ASSIGNMENT_NAME = str(assignment_name)
 
 # Grade to Score Mapping
 GRADE_MAP: Dict[str, float] = {

@@ -59,7 +59,7 @@ class StudentStore:
 
     def scan_and_merge(self) -> List[Dict[str, Any]]:
         from collections import defaultdict
-        excel_students = get_excel_students()
+        excel_students = get_excel_students(score_col=getattr(config, "TARGET_SCORE_COL", 7))
 
         # Scan submission directories (ordered deterministically)
         base_dir = config.BASE_DIR
@@ -124,6 +124,7 @@ class StudentStore:
                 "has_submission": has_sub,
                 "folder_name": folder_name,
                 "pdf_filename": pdf_name,
+                "existing_score": s.get("existing_score"),
                 "grade": grade,
                 "score": score,
                 "remark": remark,
@@ -342,9 +343,9 @@ class StudentStore:
         self.save()
         return s
 
-    def sync_to_excel(self) -> int:
+    def sync_to_excel(self, score_col: Optional[int] = None) -> int:
         """
-        Pushes all graded students to the Excel file.
+        Pushes all graded students to the Excel file in the target score column.
         """
         updates = {}
         for s in self.students:
@@ -355,8 +356,32 @@ class StudentStore:
                     "grade": s["grade"],
                     "remark": s["remark"],
                 }
-        count = write_scores_to_excel(updates)
+        target_col = score_col or getattr(config, "TARGET_SCORE_COL", 7)
+        count = write_scores_to_excel(updates, score_col=target_col)
         return count
+
+    def switch_score_column(self, col: int, assignment_name: Optional[str] = None) -> Dict[str, Any]:
+        """
+        Dynamically switches target grading column and updates existing scores from Excel.
+        """
+        config.set_active_score_col(col, assignment_name)
+        excel_students = get_excel_students(score_col=col)
+        excel_by_id = {s["uni_no"]: s for s in excel_students if s.get("uni_no")}
+        excel_by_row = {f"row_{s['row']}": s for s in excel_students}
+
+        for s in self.students:
+            ex = excel_by_id.get(s.get("uni_no")) or excel_by_row.get(s.get("id"))
+            if ex:
+                s["existing_score"] = ex.get("existing_score")
+                s["existing_remark"] = ex.get("existing_remark", "")
+                if s["grade"] is None and ex.get("existing_score") is not None:
+                    s["score"] = float(ex["existing_score"])
+                    for g, pts in config.GRADE_MAP.items():
+                        if abs(pts - s["score"]) < 1e-4:
+                            s["grade"] = g
+                            break
+        self.save()
+        return self.get_stats()
 
     def get_stats(self) -> Dict[str, Any]:
         total = len(self.students)

@@ -227,6 +227,138 @@ def cmd_start(args):
 
     uvicorn.run(app, host=host, port=port, log_level="info")
 
+def format_size(bytes_val: int) -> str:
+    if bytes_val >= 1024 * 1024 * 1024:
+        return f"{bytes_val / (1024**3):.2f} GB"
+    if bytes_val >= 1024 * 1024:
+        return f"{bytes_val / (1024**2):.2f} MB"
+    if bytes_val >= 1024:
+        return f"{bytes_val / 1024:.1f} KB"
+    return f"{bytes_val} B"
+
+def cmd_clean_graded(args):
+    try:
+        from opengrader.cleaner import (
+            clean_and_compress_graded_folder,
+            create_submission_zip,
+            create_under100m_submission_zip,
+            create_split_submission_zips,
+        )
+    except ImportError:
+        try:
+            from .cleaner import (
+                clean_and_compress_graded_folder,
+                create_submission_zip,
+                create_under100m_submission_zip,
+                create_split_submission_zips,
+            )
+        except ImportError:
+            from cleaner import (
+                clean_and_compress_graded_folder,
+                create_submission_zip,
+                create_under100m_submission_zip,
+                create_split_submission_zips,
+            )
+
+    target_dir = Path(args.target).resolve() if args.target else getattr(config, "WORK_DIR", Path.cwd())
+    if not target_dir.is_dir():
+        print(f"❌ Target directory not found: {target_dir}")
+        return
+
+    output_dest = Path(args.output).resolve() if args.output else (getattr(config, "WORK_DIR", Path.cwd()) / "outputs")
+    output_dest.mkdir(parents=True, exist_ok=True)
+
+    print("=" * 72)
+    print("   📦 OPENGRADER • SUBMISSION CLEANER & ZIP PACKAGER")
+    print("=" * 72)
+    print(f"📁 Target Folder:     {target_dir}")
+    print(f"📦 Output Destination: {output_dest}")
+    print(f"🗜️ Compress PDF:      {'Yes (JPEG q=' + str(args.quality) + ', max=' + str(args.max_dim) + 'px)' if not args.no_compress else 'No'}")
+    print(f"🗑️ Delete Originals:  {'No' if args.keep_originals else 'Yes (Keep only compressed graded files)'}")
+    print(f"⚙️ Parallel Workers:  {args.workers}")
+    if getattr(args, "under_100m", False):
+        print(f"🎯 100MB LMS Limit:   ENABLED (Generating single ZIP under 100MB)")
+    if getattr(args, "split", None):
+        print(f"✂️ Split Multi-Part:  ENABLED ({args.split} parts)")
+    if args.dry_run:
+        print("🔍 Dry-Run Mode:      ENABLED (No files will be modified or created)")
+    print("-" * 72)
+
+    def on_progress(current, total, filename):
+        if total > 0 and (current % 10 == 0 or current == total or current == 1):
+            pct = current / total * 100
+            print(f"   [{current:3d}/{total:3d}] ({pct:5.1f}%) 🗜️ Compressing: {filename[:40]}...")
+
+    t0 = time.time()
+    stats = clean_and_compress_graded_folder(
+        target_dir=target_dir,
+        compress_pdf=not args.no_compress,
+        max_dim=args.max_dim,
+        quality=args.quality,
+        delete_originals=not args.keep_originals,
+        workers=args.workers,
+        dry_run=args.dry_run,
+        progress_callback=on_progress if not args.dry_run else None,
+    )
+    t_clean = time.time() - t0
+
+    zip_paths = []
+    if not args.no_zip and not args.dry_run:
+        print("\n📦 Generating final LMS-ready ZIP archive...")
+        t_zip_0 = time.time()
+        
+        if getattr(args, "under_100m", False):
+            z_path = create_under100m_submission_zip(
+                target_dir=target_dir,
+                output_dest=output_dest,
+                zip_name=args.zip_name,
+                workers=args.workers,
+            )
+            zip_paths.append(z_path)
+        elif getattr(args, "split", None) and args.split > 1:
+            split_paths = create_split_submission_zips(
+                target_dir=target_dir,
+                output_dest=output_dest,
+                num_parts=args.split,
+                zip_prefix=args.zip_name,
+            )
+            zip_paths.extend(split_paths)
+        else:
+            z_path = create_submission_zip(
+                target_dir=target_dir,
+                output_dest=output_dest,
+                zip_name=args.zip_name,
+            )
+            zip_paths.append(z_path)
+        t_zip = time.time() - t_zip_0
+    else:
+        t_zip = 0
+
+    print("\n" + "=" * 72)
+    print("📊 CLEANUP & PACKAGING SUMMARY:")
+    print("=" * 72)
+    print(f"   • Total Student Folders:    {stats['total_student_folders']}")
+    print(f"   • Folders Cleaned:          {stats['graded_folders_count']}")
+    print(f"   • Preserved (No Graded):    {stats['preserved_folders_count']}")
+    print(f"   • Graded PDFs Processed:    {stats['all_graded_files_count']}")
+    print(f"   • PDFs Shrunk in Size:      {stats['shrank_file_count']}")
+    print(f"   • Original Files Removed:   {stats['removed_files_count']} ({format_size(stats['removed_files_bytes'])})")
+
+    orig_g = stats['graded_orig_bytes']
+    comp_g = stats['graded_compressed_bytes']
+    g_saved = orig_g - comp_g
+    g_pct = (g_saved / orig_g * 100) if orig_g > 0 else 0
+    print(f"   • Graded PDF Size Change:   {format_size(orig_g)} -> {format_size(comp_g)} (-{g_pct:.1f}%)")
+    print(f"   • Total Disk Space Saved:   {format_size(stats['total_saved_bytes'])}")
+    print(f"   • Cleanup Time:             {t_clean:.1f}s")
+
+    if zip_paths:
+        print(f"\n✅ ZIP Archive(s) Created Successfully ({t_zip:.1f}s):")
+        for zp in zip_paths:
+            if zp.exists():
+                print(f"   📁 {zp.name:<45} | Size: {format_size(zp.stat().st_size)}")
+    print("=" * 72)
+
 def main():
     parser = argparse.ArgumentParser(
         prog="grade",
@@ -272,6 +404,78 @@ def main():
     p_batch.add_argument("-f", "--force", action="store_true", help="Re-grade students who already have AI evaluations")
     p_batch.add_argument("-m", "--model", default=None, help="AI model name")
 
+    # clean-graded / pack
+    for sub_name in ("clean-graded", "pack"):
+        p_clean = subparsers.add_parser(
+            sub_name,
+            help="Clean student folders to keep only compressed graded PDFs and package to ZIP"
+        )
+        p_clean.add_argument(
+            "target",
+            nargs="?",
+            default=None,
+            help="Path to assignment directory (defaults to current work dir)"
+        )
+        p_clean.add_argument(
+            "-o", "--output",
+            default=None,
+            help="Destination directory or ZIP filepath for the output archive"
+        )
+        p_clean.add_argument(
+            "--zip-name",
+            default=None,
+            help="Custom filename for the output ZIP archive"
+        )
+        p_clean.add_argument(
+            "--no-compress",
+            action="store_true",
+            help="Skip PDF image and stream re-compression"
+        )
+        p_clean.add_argument(
+            "--quality",
+            type=int,
+            default=80,
+            help="JPEG quality for embedded PDF images (default: 80)"
+        )
+        p_clean.add_argument(
+            "--max-dim",
+            type=int,
+            default=2048,
+            help="Maximum image dimension in px (default: 2048)"
+        )
+        p_clean.add_argument(
+            "-j", "--workers",
+            type=int,
+            default=min(8, os.cpu_count() or 4),
+            help="Number of parallel compression workers (default: min(8, CPU count))"
+        )
+        p_clean.add_argument(
+            "--keep-originals",
+            action="store_true",
+            help="Keep original un-graded submissions in student folders instead of removing them"
+        )
+        p_clean.add_argument(
+            "--no-zip",
+            action="store_true",
+            help="Perform cleanup only, without packaging into a ZIP"
+        )
+        p_clean.add_argument(
+            "--under-100m",
+            action="store_true",
+            help="Generate a single ZIP guaranteed to be strictly under 100MB for LMS upload limits"
+        )
+        p_clean.add_argument(
+            "--split",
+            type=int,
+            default=None,
+            help="Split submissions across N separate ZIP archives (e.g. --split 2 for ~45MB each)"
+        )
+        p_clean.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Simulate cleanup and print stats without modifying any files"
+        )
+
     args = parser.parse_args()
 
     # Default action: start workstation if no subcommand given
@@ -293,6 +497,9 @@ def main():
         cmd_ai_grade(args)
     elif args.command == "batch-ai":
         cmd_batch_ai(args)
+    elif args.command in ("clean-graded", "pack"):
+        cmd_clean_graded(args)
 
 if __name__ == "__main__":
     main()
+

@@ -46,21 +46,93 @@ class BatchAiRequest(BaseModel):
     force: Optional[bool] = False
     model: Optional[str] = None
 
+class PackGradedRequest(BaseModel):
+    target_dir: Optional[str] = None
+    output_dir: Optional[str] = None
+    zip_name: Optional[str] = None
+    compress_pdf: Optional[bool] = True
+    delete_originals: Optional[bool] = True
+    quality: Optional[int] = 80
+    max_dim: Optional[int] = 2048
+    under_100m: Optional[bool] = False
+    split: Optional[int] = None
+    dry_run: Optional[bool] = False
+
+class SetScoreColumnRequest(BaseModel):
+    col: int
+    assignment_name: Optional[str] = None
+
 @app.get("/api/stats")
 def get_stats():
     return store.get_stats()
 
 @app.get("/api/config")
 def get_config():
+    active_col = getattr(config, "TARGET_SCORE_COL", 7)
+    from openpyxl.utils import get_column_letter
+    q_pdf = config.get_question_pdf()
+    sol_pdf = config.get_solution_pdf()
+    has_q = q_pdf.exists()
+    has_sol = sol_pdf.exists()
+    
+    warnings = []
+    if not has_sol:
+        warnings.append("未检测到本次作业的标准答案 PDF（建议将答案放入作业目录）")
+    if not has_q:
+        warnings.append("未检测到本次作业的题目卷 PDF（建议将题目放入作业目录）")
+
     return {
         "course_name": getattr(config, "COURSE_NAME", "Course"),
-        "assignment_name": getattr(config, "ASSIGNMENT_NAME", "Assignment"),
+        "assignment_name": getattr(config, "ASSIGNMENT_NAME", "Assignment 2"),
+        "target_score_col": active_col,
+        "target_col_letter": get_column_letter(active_col),
         "excel_file": config.EXCEL_PATH.name if config.EXCEL_PATH.exists() else None,
-        "question_pdf": config.QUESTIONS_PDF.name if config.QUESTIONS_PDF.exists() else None,
-        "solution_pdf": config.SOLUTION_PDF.name if config.SOLUTION_PDF.exists() else None,
+        "question_pdf": q_pdf.name if has_q else None,
+        "solution_pdf": sol_pdf.name if has_sol else None,
+        "has_question": has_q,
+        "has_solution": has_sol,
+        "warnings": warnings,
         "default_model": getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash"),
         "work_dir": str(config.WORK_DIR),
     }
+
+
+@app.get("/api/score-columns")
+def get_score_columns_endpoint():
+    try:
+        from opengrader.excel_handler import discover_score_columns
+    except ImportError:
+        from .excel_handler import discover_score_columns
+    cols = discover_score_columns()
+    active_col = getattr(config, "TARGET_SCORE_COL", 7)
+    from openpyxl.utils import get_column_letter
+    active_name = "Score"
+    for c in cols:
+        if c["col"] == active_col:
+            active_name = c["header"]
+            break
+    return {
+        "active_col": active_col,
+        "active_col_letter": get_column_letter(active_col),
+        "active_col_name": active_name,
+        "assignment_name": getattr(config, "ASSIGNMENT_NAME", "Assignment 2"),
+        "columns": cols
+    }
+
+@app.post("/api/set-score-column")
+def set_score_column_endpoint(req: SetScoreColumnRequest):
+    try:
+        store.switch_score_column(req.col, req.assignment_name)
+        from openpyxl.utils import get_column_letter
+        return {
+            "success": True,
+            "active_col": req.col,
+            "active_col_letter": get_column_letter(req.col),
+            "assignment_name": getattr(config, "ASSIGNMENT_NAME", "Assignment 2"),
+            "stats": store.get_stats()
+        }
+    except Exception as e:
+        raise HTTPException(status_code=400, detail=str(e))
 
 @app.get("/api/models")
 def list_models():
@@ -193,6 +265,86 @@ def clear_all_ai_cache():
     store.save()
     return {"success": True, "cleared_count": count}
 
+@app.post("/api/pack-graded")
+def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
+    try:
+        from opengrader.cleaner import (
+            clean_and_compress_graded_folder,
+            create_submission_zip,
+            create_under100m_submission_zip,
+            create_split_submission_zips,
+        )
+    except ImportError:
+        try:
+            from .cleaner import (
+                clean_and_compress_graded_folder,
+                create_submission_zip,
+                create_under100m_submission_zip,
+                create_split_submission_zips,
+            )
+        except ImportError:
+            from cleaner import (
+                clean_and_compress_graded_folder,
+                create_submission_zip,
+                create_under100m_submission_zip,
+                create_split_submission_zips,
+            )
+
+    req = req or PackGradedRequest()
+    target_dir = Path(req.target_dir).resolve() if req.target_dir else getattr(config, "WORK_DIR", Path.cwd())
+    output_dir = Path(req.output_dir).resolve() if req.output_dir else (getattr(config, "WORK_DIR", Path.cwd()) / "outputs")
+
+    try:
+        stats = clean_and_compress_graded_folder(
+            target_dir=target_dir,
+            compress_pdf=bool(req.compress_pdf),
+            max_dim=req.max_dim or 2048,
+            quality=req.quality or 80,
+            delete_originals=bool(req.delete_originals),
+            dry_run=bool(req.dry_run),
+        )
+        zip_paths = []
+        if not req.dry_run:
+            if req.under_100m:
+                zp = create_under100m_submission_zip(
+                    target_dir=target_dir,
+                    output_dest=output_dir,
+                    zip_name=req.zip_name,
+                )
+                zip_paths.append(zp)
+            elif req.split and req.split > 1:
+                zps = create_split_submission_zips(
+                    target_dir=target_dir,
+                    output_dest=output_dir,
+                    num_parts=req.split,
+                    zip_prefix=req.zip_name,
+                )
+                zip_paths.extend(zps)
+            else:
+                zp = create_submission_zip(
+                    target_dir=target_dir,
+                    output_dest=output_dir,
+                    zip_name=req.zip_name,
+                )
+                zip_paths.append(zp)
+
+        return {
+            "success": True,
+            "stats": stats,
+            "zip_files": [
+                {
+                    "name": p.name,
+                    "path": str(p),
+                    "size": p.stat().st_size if p.exists() else 0
+                }
+                for p in zip_paths
+            ]
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+
 import threading
 import time
 
@@ -257,6 +409,16 @@ class BackgroundGrader:
     def stop(self):
         self.stop_requested = True
 
+    def reset(self):
+        self.stop_requested = True
+        self.is_running = False
+        self.total = 0
+        self.current = 0
+        self.success_count = 0
+        self.fail_count = 0
+        self.last_error = None
+        self.status_detail = "就绪"
+
     def get_progress(self):
         return {
             "is_running": self.is_running,
@@ -274,6 +436,7 @@ class BackgroundGrader:
 bg_grader = BackgroundGrader()
 
 @app.post("/api/batch-ai/start")
+@app.post("/api/ai-batch-start")
 def start_batch_ai(req: BatchAiRequest):
     started = bg_grader.start(limit=req.limit, force=req.force, model=req.model)
     if not started:
@@ -281,14 +444,28 @@ def start_batch_ai(req: BatchAiRequest):
     return {"success": True, "progress": bg_grader.get_progress()}
 
 @app.get("/api/batch-ai/progress")
+@app.get("/api/ai-batch-status")
 def get_batch_ai_progress():
     return bg_grader.get_progress()
 
 @app.post("/api/batch-ai/stop")
+@app.post("/api/ai-batch-stop")
 def stop_batch_ai():
     bg_grader.stop()
     return {"success": True, "message": "已发送停止请求"}
 
+@app.post("/api/ai-batch-reset")
+def reset_batch_ai():
+    bg_grader.reset()
+    return {"success": True, "message": "已强制复位后台AI状态"}
+
+@app.post("/api/ai-batch-retry-failed")
+def retry_failed_batch_ai():
+    bg_grader.reset()
+    started = bg_grader.start(limit=None, force=False)
+    return {"success": started, "progress": bg_grader.get_progress()}
+
+@app.post("/api/sync")
 @app.post("/api/sync-excel")
 def sync_excel():
     try:
@@ -296,11 +473,13 @@ def sync_excel():
         return {
             "success": True,
             "updated_count": count,
-            "excel_path": str(config.EXCEL_PATH)
+            "excel_path": str(config.EXCEL_PATH),
+            "column": getattr(config, "TARGET_SCORE_COL", 7)
         }
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
+@app.post("/api/auto-zero")
 @app.post("/api/auto-zero-unsubmitted")
 def auto_zero():
     try:
@@ -316,13 +495,16 @@ def auto_zero():
 @app.get("/api/solution/page/{page_num}")
 def get_solution_page(page_num: int, dpi: int = Query(130, ge=72, le=300)):
     import pymupdf
-    if not config.SOLUTION_PDF.exists():
-        raise HTTPException(status_code=404, detail="Solution PDF not found")
+    sol_pdf = config.get_solution_pdf()
+    if not sol_pdf.exists():
+        raise HTTPException(status_code=404, detail="未检测到标准答案 PDF")
     try:
-        doc = pymupdf.open(str(config.SOLUTION_PDF))
-        if page_num < 1 or page_num > len(doc):
+        doc = pymupdf.open(str(sol_pdf))
+        # Support both 0-indexed and 1-indexed page requests
+        idx = page_num if 0 <= page_num < len(doc) else (page_num - 1 if 1 <= page_num <= len(doc) else -1)
+        if idx < 0 or idx >= len(doc):
             raise HTTPException(status_code=404, detail="Page out of range")
-        page = doc[page_num - 1]
+        page = doc[idx]
         scale = dpi / 72.0
         mat = pymupdf.Matrix(scale, scale)
         pix = page.get_pixmap(matrix=mat, alpha=False)
@@ -333,28 +515,32 @@ def get_solution_page(page_num: int, dpi: int = Query(130, ge=72, le=300)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/solution/page-count")
+@app.get("/api/solution/pages")
 def get_solution_page_count():
     import pymupdf
-    if not config.SOLUTION_PDF.exists():
-        return {"page_count": 0}
+    sol_pdf = config.get_solution_pdf()
+    if not sol_pdf.exists():
+        return {"page_count": 0, "has_solution": False, "filename": None}
     try:
-        doc = pymupdf.open(str(config.SOLUTION_PDF))
+        doc = pymupdf.open(str(sol_pdf))
         cnt = len(doc)
         doc.close()
-        return {"page_count": cnt}
+        return {"page_count": cnt, "has_solution": True, "filename": sol_pdf.name}
     except Exception:
-        return {"page_count": 0}
+        return {"page_count": 0, "has_solution": False, "filename": None}
 
 @app.get("/api/question/page/{page_num}")
 def get_question_page(page_num: int, dpi: int = Query(130, ge=72, le=300)):
     import pymupdf
-    if not config.QUESTIONS_PDF.exists():
-        raise HTTPException(status_code=404, detail="Question PDF not found")
+    q_pdf = config.get_question_pdf()
+    if not q_pdf.exists():
+        raise HTTPException(status_code=404, detail="未检测到题目卷 PDF")
     try:
-        doc = pymupdf.open(str(config.QUESTIONS_PDF))
-        if page_num < 1 or page_num > len(doc):
+        doc = pymupdf.open(str(q_pdf))
+        idx = page_num if 0 <= page_num < len(doc) else (page_num - 1 if 1 <= page_num <= len(doc) else -1)
+        if idx < 0 or idx >= len(doc):
             raise HTTPException(status_code=404, detail="Page out of range")
-        page = doc[page_num - 1]
+        page = doc[idx]
         scale = dpi / 72.0
         mat = pymupdf.Matrix(scale, scale)
         pix = page.get_pixmap(matrix=mat, alpha=False)
@@ -365,17 +551,20 @@ def get_question_page(page_num: int, dpi: int = Query(130, ge=72, le=300)):
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.get("/api/question/page-count")
+@app.get("/api/question/pages")
 def get_question_page_count():
     import pymupdf
-    if not config.QUESTIONS_PDF.exists():
-        return {"page_count": 0}
+    q_pdf = config.get_question_pdf()
+    if not q_pdf.exists():
+        return {"page_count": 0, "has_question": False, "filename": None}
     try:
-        doc = pymupdf.open(str(config.QUESTIONS_PDF))
+        doc = pymupdf.open(str(q_pdf))
         cnt = len(doc)
         doc.close()
-        return {"page_count": cnt}
+        return {"page_count": cnt, "has_question": True, "filename": q_pdf.name}
     except Exception:
-        return {"page_count": 0}
+        return {"page_count": 0, "has_question": False, "filename": None}
+
 
 # Mount static web UI
 if STATIC_DIR.exists():
