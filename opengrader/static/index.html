@@ -4,7 +4,61 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenGrader • 通用多模态 AI 极速批改工作台</title>
+  <!-- KaTeX CSS & JS (Self-hosted with CDN fallback) -->
+  <link rel="stylesheet" href="/static/vendor/katex.min.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';">
+  <script src="/static/vendor/katex.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';"></script>
+  <script src="/static/vendor/auto-render.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';"></script>
+  <!-- Marked.js Markdown Parser -->
+  <script src="/static/vendor/marked.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js';"></script>
   <style>
+    /* KaTeX & Markdown Rendering Styles */
+    .katex {
+      font-size: 1.05em;
+      text-rendering: auto;
+    }
+    .katex-display {
+      margin: 6px 0 !important;
+      overflow-x: auto;
+      overflow-y: hidden;
+    }
+    .ai-rich-text {
+      line-height: 1.55;
+      word-break: break-word;
+    }
+    .ai-rich-text p {
+      margin: 4px 0;
+    }
+    .ai-rich-text p:first-child {
+      margin-top: 0;
+    }
+    .ai-rich-text p:last-child {
+      margin-bottom: 0;
+    }
+    .ai-rich-text strong {
+      color: #38bdf8;
+      font-weight: 700;
+    }
+    .ai-rich-text em {
+      color: #cbd5e1;
+      font-style: italic;
+    }
+    .ai-rich-text code {
+      background: rgba(0, 0, 0, 0.45);
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.9em;
+      color: #fcd34d;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+    }
+    .ai-stamp-preview-container {
+      margin-top: 8px;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px dashed rgba(56, 189, 248, 0.4);
+      border-radius: 6px;
+      padding: 8px 12px;
+    }
+
     /* Privacy Masking Mode */
     body.privacy-mode .student-info-card h2,
     body.privacy-mode .student-info-card .meta-item,
@@ -447,14 +501,14 @@
       position: absolute;
       box-sizing: border-box;
       width: max-content;
-      max-width: min(calc(292 * var(--pt, 1px)), calc(100% - 24 * var(--pt, 1px)));
-      padding: calc(5 * var(--pt, 1px)) calc(6 * var(--pt, 1px));
+      max-width: min(calc(350 * var(--pt, 1px)), calc(100% - 24 * var(--pt, 1px)));
+      padding: calc(6 * var(--pt, 1px)) calc(8 * var(--pt, 1px));
       border-radius: 0;
       border-style: solid;
       border-width: calc(1.5 * var(--pt, 1px));
       font-family: Helvetica, Arial, SimSun, "Songti SC", "Noto Serif SC", serif;
       font-weight: 400;
-      line-height: 1.35;
+      line-height: 1.45;
       white-space: normal;
       word-break: break-word;
       z-index: 10;
@@ -466,9 +520,34 @@
       cursor: grabbing;
       z-index: 30;
     }
-    .annotation-marker span:first-child {
+    .annotation-marker > .marker-label-text {
       white-space: normal;
       word-break: break-word;
+      display: inline;
+    }
+    /* Strictly protect KaTeX internal spans from wrapping or breaking */
+    .annotation-marker .katex,
+    .annotation-marker .katex * {
+      white-space: nowrap !important;
+      word-break: normal !important;
+      overflow-wrap: normal !important;
+      letter-spacing: normal !important;
+    }
+    .annotation-marker .katex {
+      display: inline-block !important;
+      line-height: 1 !important;
+      vertical-align: -0.1em !important;
+      text-indent: 0 !important;
+      font-size: 1.02em !important;
+    }
+    .annotation-marker .katex .base {
+      display: inline-block !important;
+      white-space: nowrap !important;
+    }
+    .annotation-marker .katex-html {
+      display: inline-block !important;
+      white-space: nowrap !important;
+      overflow: visible !important;
     }
     @keyframes popIn {
       from { opacity: 0; }
@@ -904,34 +983,171 @@
       display: flex;
       flex: 0 0 auto;
       flex-direction: column;
-      gap: 8px;
-      padding: 10px 16px 12px;
-      background: #0c2340;
-      border-bottom: 1px solid #38bdf8;
-      max-height: 40vh;
-      overflow: auto;
+      padding: 6px 14px 8px;
+      background: rgba(12, 35, 64, 0.96);
+      backdrop-filter: blur(10px);
+      border-bottom: 2px solid #38bdf8;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+      z-index: 50;
+      transition: all 0.18s ease;
     }
     .ai-stamp-bar[hidden] {
-      display: none;
+      display: none !important;
+    }
+    .ai-stamp-bar.is-mini {
+      padding: 5px 14px;
+      background: rgba(12, 35, 64, 0.92);
+      border-bottom: 1.5px solid #0284c7;
+    }
+    .ai-stamp-bar.is-mini .ai-stamp-expand-body {
+      display: none !important;
+    }
+    .ai-stamp-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      min-height: 26px;
+    }
+    .ai-stamp-header-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 0;
+      overflow: hidden;
+    }
+    .ai-stamp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #0284c7;
+      color: #fff;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 4px;
+      white-space: nowrap;
+      letter-spacing: 0.3px;
+    }
+    .ai-stamp-q-tag {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      color: #7dd3fc;
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 4px;
+      white-space: nowrap;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .ai-stamp-q-tag:hover {
+      background: rgba(56, 189, 248, 0.3);
+      color: #fff;
+    }
+    .ai-stamp-mini-summary {
+      font-size: 12px;
+      color: #cbd5e1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      max-width: 380px;
+      background: rgba(15, 23, 42, 0.55);
+      padding: 2px 8px;
+      border-radius: 4px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      cursor: pointer;
+    }
+    .ai-stamp-mini-summary:hover {
+      border-color: #38bdf8;
+      color: #fff;
+    }
+    .ai-stamp-guide-hint {
+      font-size: 11.5px;
+      color: #38bdf8;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+    .ai-stamp-header-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    .ai-stamp-btn-tool {
+      padding: 3px 8px;
+      font-size: 11.5px;
+      border-radius: 4px;
+      height: 26px;
+    }
+    .ai-stamp-expand-body {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 6px;
+    }
+    .ai-stamp-col {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .ai-stamp-col-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 600;
+      color: #94a3b8;
+      margin-bottom: 3px;
+      padding: 0 2px;
+    }
+    .ai-stamp-col-hint {
+      font-size: 10.5px;
+      color: #64748b;
+      font-weight: normal;
     }
     .ai-stamp-bar textarea {
       width: 100%;
-      min-height: 72px;
+      height: 52px;
+      min-height: 42px;
+      max-height: 140px;
       resize: vertical;
       background: #0b1220;
       color: #fff;
       border: 1px solid #334155;
-      border-radius: 6px;
-      padding: 8px 10px;
-      font-size: 13px;
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12.5px;
       line-height: 1.45;
       font-family: inherit;
+      transition: border-color 0.15s;
     }
-    .ai-stamp-bar-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
+    .ai-stamp-bar textarea:focus {
+      outline: none;
+      border-color: #38bdf8;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
+    }
+    .ai-stamp-preview-box {
+      width: 100%;
+      height: 52px;
+      min-height: 42px;
+      max-height: 140px;
+      overflow-y: auto;
+      background: #090e17;
+      color: #f8fafc;
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      border-radius: 5px;
+      padding: 6px 8px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      word-break: break-word;
+    }
+    .ai-stamp-preview-box p {
+      margin: 0 0 4px 0;
+    }
+    .ai-stamp-preview-box p:last-child {
+      margin-bottom: 0;
     }
     .pages-scroll-container.placing .page-img-container {
       outline: 2px solid rgba(56, 189, 248, 0.55);
@@ -1494,12 +1710,39 @@
       </div>
 
       <div id="aiStampBar" class="ai-stamp-bar" hidden>
-        <div class="ai-stamp-bar-row">
-          <strong style="font-size: 13px;">放置 AI 批注：先改下面的英文，再点击作业页面上的位置</strong>
-          <button class="btn" style="padding: 4px 10px; font-size: 12px;" onclick="cancelAiStamp()">取消 (Esc)</button>
+        <div class="ai-stamp-header">
+          <div class="ai-stamp-header-left">
+            <span class="ai-stamp-badge">📍 放置批注</span>
+            <span id="aiStampQBadge" class="ai-stamp-q-tag" onclick="jumpToSuggestedPage()" title="点击卷面滑动定位到该建议页面"></span>
+            <span id="aiStampMiniSummary" class="ai-stamp-mini-summary" onclick="toggleStampMiniMode(false)" title="点击展开编辑详细文字与公式"></span>
+            <span class="ai-stamp-guide-hint">👉 在下方卷面点击对应位置放置</span>
+          </div>
+          <div class="ai-stamp-header-right">
+            <button class="btn ai-stamp-btn-tool" id="btnAiStampJump" onclick="jumpToSuggestedPage()" title="卷面滑动定位到该题页面">🎯 定位卷面</button>
+            <button class="btn ai-stamp-btn-tool" id="btnToggleStampMode" onclick="toggleStampMiniMode()" title="切换缩略模式与展开编辑模式 (快捷键: E)">
+              <span id="stampModeIcon">🔼</span> <span id="stampModeText">缩略模式</span>
+            </button>
+            <button class="btn ai-stamp-btn-tool" style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;" onclick="cancelAiStamp()" title="取消放置 (Esc)">取消 (Esc)</button>
+          </div>
         </div>
-        <textarea id="aiStampText" placeholder="批注会按这里的文字写到 PDF 上"></textarea>
-        <div id="aiStampMeta" style="font-size: 12px; color: #7dd3fc;"></div>
+
+        <div id="aiStampExpandBody" class="ai-stamp-expand-body">
+          <div class="ai-stamp-col">
+            <div class="ai-stamp-col-header">
+              <span>✏️ 批注内容编辑 (支持 Markdown 与 $...$ LaTeX 公式)</span>
+              <span class="ai-stamp-col-hint">修改实时同步右侧</span>
+            </div>
+            <textarea id="aiStampText" placeholder="批注内容，支持 $x = 3 - t$ 等 LaTeX 格式与 Markdown" oninput="updateAiStampLivePreview()"></textarea>
+          </div>
+          <div class="ai-stamp-col">
+            <div class="ai-stamp-col-header">
+              <span>📐 实时排版与公式渲染</span>
+              <span class="ai-stamp-col-hint">卷面最终呈现效果</span>
+            </div>
+            <div class="ai-stamp-preview-box" id="aiStampLivePreview"></div>
+          </div>
+        </div>
+        <div id="aiStampMeta" style="display: none;"></div>
       </div>
 
       <!-- Pages Container (Scrollable, full page height!) -->
@@ -1578,12 +1821,15 @@
               </select>
               <span id="modelPriceTag" style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估: ~0.005 HKD/份</span>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center;">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
               <button class="btn" style="padding: 5px 10px; font-size: 12.5px; background: rgba(255,255,255,0.06);" onclick="clearCurrentAiSuggestion()" title="清除当前学生的AI建议缓存">
                 <span>🧹 清除缓存</span>
               </button>
-              <button class="btn btn-purple" id="btnRunAi" style="padding: 5px 12px; font-size: 12.5px;" onclick="triggerAiGrading()">
+              <button class="btn btn-purple" id="btnRunAi" style="padding: 5px 12px; font-size: 12.5px;" onclick="triggerAiGrading()" title="常规AI快速分析 (快捷键: A)">
                 <span id="aiBtnText">⚡ AI 分析此份 (A)</span>
+              </button>
+              <button class="btn" id="btnVerifyFullAi" style="padding: 5px 12px; font-size: 12.5px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.32)); border: 1px solid rgba(245, 158, 11, 0.55); color: #fcd34d; font-weight: 600;" onclick="triggerAdvancedVerification()" title="全局高级AI打分/重审：调用 Gemini 3.7 Flash 思考推理模型全面仲裁整卷 (快捷键: V)">
+                <span id="aiVerifyBtnText">🎯 高级校验 (V)</span>
               </button>
             </div>
           </div>
@@ -1958,6 +2204,113 @@
     let activeTool = 'error'; // 'error' or 'correct'
     let currentAnnotations = []; // { page, type, text, x_pct, y_pct, q }
     let pendingAiStamp = null; // { q, pageHint } while choosing a spot
+
+    // Rich Math (KaTeX) and Markdown Renderer
+    function renderRichMathAndMarkdown(rawText, options = {}) {
+      if (!rawText) return '';
+      let text = String(rawText);
+
+      // Protect LaTeX math formulas using alphanumeric placeholders
+      // (NEVER use underscores or asterisks, which trigger Markdown italics/bold)
+      const mathTokens = [];
+
+      if (window.katex && typeof katex.renderToString === 'function') {
+        // 1. Extract Display Math: $$ ... $$
+        text = text.replace(/\$\$([\s\S]+?)\$\$/g, (match, formula) => {
+          const idx = mathTokens.length;
+          try {
+            const html = katex.renderToString(formula.trim(), { displayMode: true, throwOnError: false });
+            mathTokens.push(`<div class="katex-display">${html}</div>`);
+          } catch (e) {
+            mathTokens.push(`$$${formula}$$`);
+          }
+          return `XZQKATEX${idx}QKZX`;
+        });
+
+        // 2. Extract Inline Math: $ ... $
+        text = text.replace(/(^|[^\\])\$([^\$\n]+?)\$/g, (match, prefix, formula) => {
+          const idx = mathTokens.length;
+          try {
+            const html = katex.renderToString(formula.trim(), { displayMode: false, throwOnError: false });
+            mathTokens.push(`<span class="katex-inline">${html}</span>`);
+          } catch (e) {
+            mathTokens.push(`$${formula}$`);
+          }
+          return `${prefix}XZQKATEX${idx}QKZX`;
+        });
+      }
+
+      // 3. Render Markdown
+      let parsed = '';
+      if (window.marked && typeof marked.parse === 'function') {
+        try {
+          if (options.inline || (!text.includes('\n\n') && !text.includes('\n- '))) {
+            parsed = marked.parseInline(text);
+          } else {
+            parsed = marked.parse(text);
+          }
+        } catch (e) {
+          parsed = text;
+        }
+      } else {
+        // Fallback basic markdown
+        parsed = text
+          .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+          .replace(/\*(.*?)\*/g, '<em>$1</em>')
+          .replace(/`([^`]+)`/g, '<code>$1</code>');
+      }
+
+      // 4. Restore math tokens cleanly
+      parsed = parsed.replace(/XZQKATEX(\d+)QKZX/g, (match, idx) => {
+        const token = mathTokens[parseInt(idx, 10)];
+        return token !== undefined ? token : match;
+      });
+
+      return parsed;
+    }
+
+    function updateAiStampLivePreview() {
+      const editor = document.getElementById('aiStampText');
+      const preview = document.getElementById('aiStampLivePreview');
+      const miniSummary = document.getElementById('aiStampMiniSummary');
+      if (!editor || !preview) return;
+      const text = editor.value.trim();
+      if (!text) {
+        preview.innerHTML = '<span style="color: var(--text-muted); font-style: italic;">(在此编辑文字，可使用 $LaTeX公式$ 或 Markdown，实时预览将在此呈现)</span>';
+        if (miniSummary) miniSummary.innerText = '(暂无批注内容)';
+      } else {
+        preview.innerHTML = renderRichMathAndMarkdown(text);
+        if (miniSummary) {
+          const plainSnippet = text.replace(/[\n\r]+/g, ' ').trim();
+          miniSummary.innerText = plainSnippet;
+        }
+      }
+    }
+
+    function toggleStampMiniMode(forceMini) {
+      const bar = document.getElementById('aiStampBar');
+      if (!bar) return;
+      const shouldMini = typeof forceMini === 'boolean' ? forceMini : !bar.classList.contains('is-mini');
+      bar.classList.toggle('is-mini', shouldMini);
+      try {
+        localStorage.setItem('aiStampMiniMode', shouldMini ? '1' : '0');
+      } catch (e) {}
+
+      const icon = document.getElementById('stampModeIcon');
+      const text = document.getElementById('stampModeText');
+      if (shouldMini) {
+        if (icon) icon.innerText = '🔽';
+        if (text) text.innerText = '展开编辑';
+      } else {
+        if (icon) icon.innerText = '🔼';
+        if (text) text.innerText = '缩略模式';
+      }
+    }
+
+    function jumpToSuggestedPage() {
+      if (!pendingAiStamp || !pendingAiStamp.pageHint) return;
+      jumpToPage(pendingAiStamp.pageHint, pendingAiStamp.q);
+    }
 
     function studentHasScore(s) {
       if (!s) return false;
@@ -2353,10 +2706,30 @@
         return;
       }
 
-      // Fetch student detail to get exact page count
+      // Fetch student detail to get exact page count and fresh data
       try {
         const detailRes = await fetch(`/api/students/${s.id}`);
         const detail = await detailRes.json();
+        
+        // Sync fresh fields from backend store into current student object
+        if (detail) {
+          if (detail.ai_suggestion && (!s.ai_suggestion || JSON.stringify(s.ai_suggestion) !== JSON.stringify(detail.ai_suggestion))) {
+            s.ai_suggestion = detail.ai_suggestion;
+            renderAiCard(s.ai_suggestion);
+          }
+          if (detail.grade !== undefined && s.grade !== detail.grade) {
+            s.grade = detail.grade;
+            s.score = detail.score;
+            updateGradeBadge(s);
+          }
+          if (typeof detail.has_graded_pdf === 'boolean') {
+            s.has_graded_pdf = detail.has_graded_pdf;
+          }
+          if (typeof detail.stamped === 'boolean') {
+            s.stamped = detail.stamped;
+          }
+        }
+
         const pageCount = detail.page_count;
         document.getElementById('pageCountLabel').innerText = `共 ${pageCount} 页作业`;
 
@@ -2520,7 +2893,7 @@
       el.style.top = `${(yPct * 100).toFixed(2)}%`;
       if (!scale || !cont.clientWidth || !cont.clientHeight) return;
       const pagePt = cont.clientWidth / scale;
-      const maxInner = Math.max(40, Math.min(280, pagePt - 24 - 12));
+      const maxInner = Math.max(40, Math.min(340, pagePt - 24 - 12));
       const maxPx = (maxInner + 12) * scale;
       el.style.maxWidth = maxPx + 'px';
       const line = (ann.type === 'correct' ? 11 : 10) * 1.35 * scale;
@@ -2560,7 +2933,8 @@
         el.className = `annotation-marker ${ann.type === 'error' ? 'marker-error' : 'marker-correct'}`;
         el.dataset.id = ann.id;
         const label = document.createElement('span');
-        label.textContent = annotationPreviewText(ann);
+        label.className = 'marker-label-text';
+        label.innerHTML = renderRichMathAndMarkdown(annotationPreviewText(ann), { inline: true });
         const del = document.createElement('span');
         del.className = 'marker-del-btn';
         del.textContent = '✕';
@@ -2623,7 +2997,7 @@
       if (isNaN(pageNum) || pageNum < 1) pageNum = 1;
 
       const targetCard = document.getElementById(`page-card-${pageNum}`);
-      const container = document.getElementById('pagesScrollContainer');
+      const container = document.getElementById('pagesContainer');
       if (targetCard && container) {
         // Calculate offset position relative to scroll container
         const containerRect = container.getBoundingClientRect();
@@ -2772,17 +3146,22 @@
                 </span>
               </div>
               <div class="ai-error-zh">
-                <b>${err.title_zh ? err.title_zh + ': ' : ''}</b>${err.detail_zh || ''}
+                <b>${err.title_zh ? err.title_zh + ': ' : ''}</b>
+                <div class="ai-rich-text">${renderRichMathAndMarkdown(err.detail_zh || '')}</div>
               </div>
               <div class="ai-error-en">
                 <span style="font-size: 12.5px; font-weight: 700; color: #38bdf8; display: block; margin-bottom: 4px;">✍️ 建议卷面批注 (English):</span>
-                <span>${err.detail_en || ''}</span>
+                <div class="ai-rich-text">${renderRichMathAndMarkdown(err.detail_en || '')}</div>
               </div>
-              <div class="ai-error-actions">
-                <button class="ai-error-btn-stamp" data-page="${errPage}" data-q="${cleanQ}" data-en="${cleanEn}" title="先改英文，再在作业页面上点选位置">
+              <div class="ai-error-actions" style="display: flex; gap: 8px; flex-wrap: wrap; align-items: center;">
+                <button class="ai-error-btn-stamp" data-page="${errPage}" data-q="${cleanQ}" data-en="${cleanEn}" title="先改英文与公式，再在作业页面上点选位置">
                   ✏️ 编辑并放到卷面
                 </button>
+                <button class="btn-verify-single" id="btnVerifyErr_${idx}" onclick="verifySingleError(${idx})" style="padding: 4px 10px; font-size: 11.5px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="将此题的标准答案、学生解答与此项错误理由提交给高级 AI (Gemini 3.7 Flash) 进行深度数学仲裁">
+                  <span>🔍 高级AI校验此题</span>
+                </button>
               </div>
+              <div id="arbitrationResult_${idx}" class="arbitration-box" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.5;"></div>
             </div>
           `;
         });
@@ -2803,14 +3182,15 @@
               <span class="ai-suggested-grade">${suggestion.suggested_grade}</span>
               <span style="font-size: 14px; font-weight: 600; color: var(--text-muted);">(${GRADE_MAP[suggestion.suggested_grade] || 0}分)</span>
             </div>
-            <div style="display: flex; gap: 8px;">
+            <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+              <span class="ai-badge" style="background: rgba(147, 51, 234, 0.18); border-color: rgba(147, 51, 234, 0.4); color: #c084fc;">${suggestion.model_used || 'AI'}</span>
               <span class="ai-badge">扣分: ${suggestion.error_count || 0}处</span>
               <span class="ai-badge">${suggestion.confidence === 'HIGH' ? '高置信度' : '中置信度'}</span>
             </div>
           </div>
           ${qHtml}
           ${errHtml}
-          <div class="ai-summary-text">${suggestion.summary || ''}</div>
+          <div class="ai-summary-text ai-rich-text">${renderRichMathAndMarkdown(suggestion.summary || '')}</div>
           <button class="ai-btn-apply" onclick="applyAiSuggestion('${suggestion.suggested_grade}', '${suggestion.remark ? suggestion.remark.replace(/'/g, "\\'") : ''}')">
             ✅ 采纳 AI 评分 (${suggestion.suggested_grade}) 并盖章保存
           </button>
@@ -2856,14 +3236,37 @@
       pendingAiStamp = { q: qLabel || '', pageHint: pageNum };
       const bar = document.getElementById('aiStampBar');
       const editor = document.getElementById('aiStampText');
+      const qBadge = document.getElementById('aiStampQBadge');
+      const miniSummary = document.getElementById('aiStampMiniSummary');
       const meta = document.getElementById('aiStampMeta');
+
       editor.value = commentEn || '';
-      meta.innerText = `${qLabel || '批注'} · 建议放在第 ${pageNum} 页，也可以点到其他页`;
+      if (qBadge) {
+        qBadge.innerText = `${qLabel || '批注'} · 第 ${pageNum} 页`;
+        qBadge.style.display = 'inline-block';
+      }
+      if (miniSummary) {
+        miniSummary.innerText = (commentEn || '').replace(/\s+/g, ' ').trim() || '(无文字)';
+      }
+      if (meta) {
+        meta.innerText = `${qLabel || '批注'} · 建议放在第 ${pageNum} 页，也可以点到其他页`;
+      }
+
+      // Check user's preferred mode (default to expanded, but remember if they prefer mini)
+      let preferMini = false;
+      try {
+        preferMini = localStorage.getItem('aiStampMiniMode') === '1';
+      } catch (e) {}
+      toggleStampMiniMode(preferMini);
+
       bar.hidden = false;
+      updateAiStampLivePreview();
       document.getElementById('pagesContainer').classList.add('placing');
-      jumpToPage(pageNum);
-      editor.focus();
-      showToast('改好文字后，点击作业页面上要放批注的位置');
+      jumpToPage(pageNum, qLabel);
+      if (!preferMini) {
+        editor.focus();
+      }
+      showToast('可点击「缩略模式」展开卷面全貌，点击卷面即可放置批注');
     }
 
     function cancelAiStamp() {
@@ -2986,6 +3389,226 @@
         aiLoading = false;
         btnText.innerText = '⚡ AI 分析此份 (A)';
         document.getElementById('btnRunAi').disabled = false;
+      }
+    }
+
+    async function triggerAdvancedVerification() {
+      const s = students[currentIndex];
+      if (!s) return;
+      if (!s.has_submission) {
+        showToast('该学生无提交文件，无法进行高级校验', true);
+        return;
+      }
+
+      if (aiLoading) {
+        showToast('已有 AI 分析任务在进行中...', true);
+        return;
+      }
+
+      aiLoading = true;
+      const verifyBtnText = document.getElementById('aiVerifyBtnText');
+      if (verifyBtnText) {
+        verifyBtnText.innerHTML = '<span class="spinner"></span> 3.7 思考校验中...';
+      }
+      const verifyBtn = document.getElementById('btnVerifyFullAi');
+      if (verifyBtn) verifyBtn.disabled = true;
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/ai-grade`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'gemini-3.7-flash' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          s.ai_suggestion = data.suggestion;
+          renderAiCard(data.suggestion);
+          const costStr = data.suggestion.cost_estimate ? ` • 预估: HK$${data.suggestion.cost_estimate.cost_hkd.toFixed(3)}` : '';
+          showToast(`🎯 [Gemini 3.7 Flash] 高级校验建议: ${data.suggestion.suggested_grade} (${data.suggestion.error_count} 处扣分)${costStr}`);
+        } else {
+          showToast(`高级校验失败: ${data.detail || '未知错误'}`, true);
+        }
+      } catch (e) {
+        showToast(`高级校验出错: ${e.message}`, true);
+      } finally {
+        aiLoading = false;
+        if (verifyBtnText) {
+          verifyBtnText.innerText = '🎯 高级校验 (V)';
+        }
+        if (verifyBtn) verifyBtn.disabled = false;
+      }
+    }
+
+    async function verifySingleError(idx) {
+      const s = students[currentIndex];
+      if (!s || !s.ai_suggestion || !s.ai_suggestion.error_list) return;
+      const errItem = s.ai_suggestion.error_list[idx];
+      if (!errItem) return;
+
+      const btn = document.getElementById(`btnVerifyErr_${idx}`);
+      const box = document.getElementById(`arbitrationResult_${idx}`);
+      if (!box) return;
+
+      if (btn) {
+        btn.disabled = true;
+        btn.innerHTML = '<span class="spinner" style="width:11px;height:11px;border-width:2px;"></span> 3.7 思考仲裁中...';
+      }
+
+      box.style.display = 'block';
+      box.style.background = 'rgba(15, 23, 42, 0.85)';
+      box.style.border = '1px dashed rgba(56, 189, 248, 0.4)';
+      box.innerHTML = `
+        <div style="color: #94a3b8; font-size: 12px; display: flex; align-items: center; gap: 8px; padding: 4px 0;">
+          <span class="spinner" style="width:13px;height:13px;border-width:2px;"></span>
+          正在将本题题干、官方标准答案与学生卷面交由 <b>Gemini 3.7 Flash</b> 进行数学推导仲裁...
+        </div>
+      `;
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/verify-error`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            error_index: idx,
+            error_item: errItem,
+            model: 'gemini-3.7-flash'
+          })
+        });
+        const data = await res.json();
+        if (!data.success) {
+          throw new Error(data.detail || '仲裁请求失败');
+        }
+
+        renderArbitrationVerdict(idx, data.verdict, errItem);
+      } catch (e) {
+        box.innerHTML = `
+          <div style="color: #f87171; font-size: 12px; padding: 4px 0;">
+            ❌ 仲裁失败: ${e.message}
+          </div>
+        `;
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.innerHTML = '<span>🔍 重新校验</span>';
+        }
+      }
+    }
+
+    function renderArbitrationVerdict(idx, verdict, errItem) {
+      const box = document.getElementById(`arbitrationResult_${idx}`);
+      if (!box) return;
+
+      box.style.display = 'block';
+      const status = verdict.status || 'ACCEPTED';
+      const isRejected = (status === 'REJECTED');
+      const isModified = (status === 'MODIFIED');
+
+      let bg = 'rgba(239, 68, 68, 0.12)';
+      let border = 'rgba(239, 68, 68, 0.45)';
+      let badgeColor = '#f87171';
+      let statusText = '⚖️ 高级AI仲裁: 维持扣分 (存在实质数学错误)';
+
+      if (isRejected) {
+        bg = 'rgba(34, 197, 94, 0.12)';
+        border = 'rgba(34, 197, 94, 0.45)';
+        badgeColor = '#4ade80';
+        statusText = '🛡️ 高级AI仲裁: 驳回扣分 (假阳性 / 学生解法数学上等效正确)';
+      } else if (isModified) {
+        bg = 'rgba(245, 158, 11, 0.12)';
+        border = 'rgba(245, 158, 11, 0.45)';
+        badgeColor = '#fbbf24';
+        statusText = '📝 高级AI仲裁: 建议修订扣分或评语';
+      }
+
+      box.style.background = bg;
+      box.style.border = `1px solid ${border}`;
+
+      let actionsHtml = '';
+      if (isRejected) {
+        actionsHtml = `
+          <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="btn" style="background: #22c55e; color: #022c22; font-weight: 700; padding: 5px 12px; font-size: 12px; border: none; cursor: pointer; border-radius: 6px;" onclick="applyVerificationDecision(${idx}, 'reject')">
+              🗑️ 采纳仲裁并撤销此扣分 (自动提分)
+            </button>
+            <button class="btn" style="background: rgba(255,255,255,0.08); color: #94a3b8; padding: 5px 10px; font-size: 11.5px; border-radius: 6px;" onclick="dismissArbitration(${idx})">
+              忽略
+            </button>
+          </div>
+        `;
+      } else if (isModified) {
+        actionsHtml = `
+          <div style="margin-top: 10px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+            <button class="btn" style="background: #f59e0b; color: #451a03; font-weight: 700; padding: 5px 12px; font-size: 12px; border: none; cursor: pointer; border-radius: 6px;" onclick="applyVerificationDecision(${idx}, 'modify')">
+              ✏️ 采纳修订评语与档位
+            </button>
+            <button class="btn" style="background: rgba(255,255,255,0.08); color: #94a3b8; padding: 5px 10px; font-size: 11.5px; border-radius: 6px;" onclick="dismissArbitration(${idx})">
+              忽略
+            </button>
+          </div>
+        `;
+      } else {
+        actionsHtml = `
+          <div style="margin-top: 8px; font-size: 11.5px; color: #94a3b8; display: flex; align-items: center; justify-content: space-between;">
+            <span>已确认此项扣分成立，无需更改。</span>
+            <button class="btn" style="background: rgba(255,255,255,0.08); color: #94a3b8; padding: 3px 8px; font-size: 11px; border-radius: 4px;" onclick="dismissArbitration(${idx})">
+              收起
+            </button>
+          </div>
+        `;
+      }
+
+      box.innerHTML = `
+        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 4px;">
+          <span style="font-weight: 700; color: ${badgeColor}; font-size: 12.5px;">${statusText}</span>
+          <span style="font-size: 11px; color: #38bdf8; background: rgba(56,189,248,0.15); padding: 1px 6px; border-radius: 4px; font-family: monospace;">Gemini 3.7 Flash</span>
+        </div>
+        <div style="color: #cbd5e1; font-size: 12px; margin-bottom: 6px;">
+          <b>裁决意见:</b> ${renderRichMathAndMarkdown(verdict.verdict_zh || verdict.verdict_en || '', { inline: true })}
+        </div>
+        ${verdict.reasoning ? `
+          <div style="background: rgba(0,0,0,0.35); padding: 8px 10px; border-radius: 6px; font-size: 11.5px; color: #e2e8f0; line-height: 1.5; margin-bottom: 6px; border-left: 3px solid ${badgeColor};" class="ai-rich-text">
+            <b>推导理由:</b> ${renderRichMathAndMarkdown(verdict.reasoning)}
+          </div>
+        ` : ''}
+        ${actionsHtml}
+      `;
+      box.dataset.verdict = JSON.stringify(verdict);
+    }
+
+    function dismissArbitration(idx) {
+      const box = document.getElementById(`arbitrationResult_${idx}`);
+      if (box) box.style.display = 'none';
+    }
+
+    async function applyVerificationDecision(idx, action) {
+      const s = students[currentIndex];
+      if (!s) return;
+      const box = document.getElementById(`arbitrationResult_${idx}`);
+      let verdict = null;
+      if (box && box.dataset.verdict) {
+        try { verdict = JSON.parse(box.dataset.verdict); } catch (e) {}
+      }
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/apply-verification`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: action,
+            error_index: idx,
+            verdict: verdict
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          s.ai_suggestion = data.suggestion;
+          renderAiCard(data.suggestion);
+          showToast(action === 'reject' ? '✅ 已撤销该扣分并重新计算等级！' : '✅ 已采纳高级AI修订！');
+        } else {
+          showToast('应用失败: ' + (data.detail || '未知错误'), true);
+        }
+      } catch (e) {
+        showToast('请求出错: ' + e.message, true);
       }
     }
 
@@ -3421,15 +4044,24 @@
             bgPollTimer = setInterval(checkBgStatus, 2000);
           }
 
-          // If current student on screen was just evaluated, silently update AI box without resetting scroll
+          // If current student on screen doesn't have ai_suggestion yet or was just evaluated, silently update AI box
           const cur = students[currentIndex];
-          if (cur && cur.id === st.current_student_id) {
-            const sRes = await fetch(`/api/students/${cur.id}`);
-            const freshS = await sRes.json();
-            if (freshS && freshS.ai_suggestion && (!cur.ai_suggestion || JSON.stringify(cur.ai_suggestion) !== JSON.stringify(freshS.ai_suggestion))) {
-              cur.ai_suggestion = freshS.ai_suggestion;
-              renderAiSuggestions(freshS.ai_suggestion);
+          if (cur) {
+            if (!cur.ai_suggestion || cur.id === st.current_student_id) {
+              const sRes = await fetch(`/api/students/${cur.id}`);
+              const freshS = await sRes.json();
+              if (freshS && freshS.ai_suggestion && (!cur.ai_suggestion || JSON.stringify(cur.ai_suggestion) !== JSON.stringify(freshS.ai_suggestion))) {
+                cur.ai_suggestion = freshS.ai_suggestion;
+                renderAiCard(freshS.ai_suggestion);
+              }
             }
+          }
+
+          // Silently sync global students array when background batch count advances
+          if (typeof window.lastCompletedBatchCount === 'undefined') window.lastCompletedBatchCount = 0;
+          if (st.current !== window.lastCompletedBatchCount) {
+            window.lastCompletedBatchCount = st.current;
+            fetchStudents();
           }
         } else {
           if (aiRunningPill && aiRunningPill.style.display !== 'none') {
@@ -3462,6 +4094,12 @@
         return;
       }
 
+      if (pendingAiStamp && (e.key === 'e' || e.key === 'E')) {
+        e.preventDefault();
+        toggleStampMiniMode();
+        return;
+      }
+
       // If typing in input, don't trigger shortcut
       const tag = document.activeElement && document.activeElement.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA') {
@@ -3489,6 +4127,8 @@
         syncToExcel();
       } else if (e.key === 'a' || e.key === 'A') {
         triggerAiGrading();
+      } else if (e.key === 'v' || e.key === 'V') {
+        triggerAdvancedVerification();
       } else if (e.key === 'r' || e.key === 'R') {
         rotatePages();
       } else if (e.key === 'l' || e.key === 'L') {

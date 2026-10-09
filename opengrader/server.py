@@ -11,12 +11,12 @@ from pydantic import BaseModel
 try:
     from . import config
     from .store import store
-    from .ai.engine import grade_student, batch_grade_students
+    from .ai.engine import grade_student, batch_grade_students, verify_single_error
     from .ai.pricing import MODEL_PRICING, generate_comparison_table, estimate_submission_cost
 except ImportError:
     import config
     from store import store
-    from ai.engine import grade_student, batch_grade_students
+    from ai.engine import grade_student, batch_grade_students, verify_single_error
     from ai.pricing import MODEL_PRICING, generate_comparison_table, estimate_submission_cost
 
 app = FastAPI(title="OpenGrader - Universal AI Grading Workstation")
@@ -40,6 +40,16 @@ class GradeRequest(BaseModel):
 
 class AiGradeRequest(BaseModel):
     model: Optional[str] = None
+
+class VerifyErrorRequest(BaseModel):
+    error_index: int
+    error_item: Dict[str, Any]
+    model: Optional[str] = "gemini-3.7-flash"
+
+class ApplyVerificationRequest(BaseModel):
+    action: str  # "reject" or "modify"
+    error_index: int
+    verdict: Optional[Dict[str, Any]] = None
 
 class BatchAiRequest(BaseModel):
     limit: Optional[int] = None
@@ -254,6 +264,75 @@ def clear_student_ai(student_id: str):
         s["ai_suggestion"] = None
         store.save()
     return {"success": True, "student": s}
+
+@app.post("/api/students/{student_id}/verify-error")
+def verify_error_endpoint(student_id: str, req: VerifyErrorRequest):
+    try:
+        model = req.model or "gemini-3.7-flash"
+        verdict = verify_single_error(
+            student_id=student_id,
+            error_item=req.error_item,
+            verifier_model=model
+        )
+        return {
+            "success": True,
+            "error_index": req.error_index,
+            "verdict": verdict
+        }
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/students/{student_id}/apply-verification")
+def apply_verification_endpoint(student_id: str, req: ApplyVerificationRequest):
+    s = store.get_by_id(student_id)
+    if not s:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    ai_sugg = s.get("ai_suggestion")
+    if not ai_sugg or "error_list" not in ai_sugg:
+        raise HTTPException(status_code=400, detail="No active AI suggestion found")
+
+    err_list = ai_sugg.get("error_list", [])
+    if req.error_index < 0 or req.error_index >= len(err_list):
+        raise HTTPException(status_code=400, detail="Invalid error index")
+
+    if req.action == "reject":
+        # Remove this false positive error
+        removed_err = err_list.pop(req.error_index)
+        q_label = removed_err.get("q")
+        if q_label and "questions" in ai_sugg:
+            other_errs = [e for e in err_list if e.get("q") == q_label]
+            if not other_errs:
+                for q_obj in ai_sugg["questions"]:
+                    if q_obj.get("q") == q_label:
+                        q_obj["status"] = "CORRECT"
+                        q_obj["note"] = "经高级AI校验推导成立，无扣分错误"
+
+    elif req.action == "modify":
+        if req.verdict:
+            target = err_list[req.error_index]
+            if req.verdict.get("revised_detail_en"):
+                target["detail_en"] = req.verdict["revised_detail_en"]
+            if req.verdict.get("verdict_zh"):
+                target["title_zh"] = req.verdict["verdict_zh"]
+            if "confirmed_deduction_tiers" in req.verdict:
+                target["deduction_tiers"] = req.verdict["confirmed_deduction_tiers"]
+
+    # Recalculate suggested grade based on updated deduction tiers
+    total_tiers = sum(int(e.get("deduction_tiers", 1)) for e in err_list)
+    ladder = ["A+", "A", "A-", "B+", "B", "B-", "C+", "C", "C-", "D+"]
+    new_grade = ladder[min(total_tiers, len(ladder) - 1)]
+    ai_sugg["suggested_grade"] = new_grade
+    ai_sugg["error_count"] = len(err_list)
+    
+    store.set_ai_suggestion(student_id, ai_sugg)
+    return {
+        "success": True,
+        "student": s,
+        "suggestion": ai_sugg
+    }
 
 @app.post("/api/clear-ai-cache")
 def clear_all_ai_cache():

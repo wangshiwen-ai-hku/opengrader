@@ -270,8 +270,67 @@ def _draw_chunk(page, chunk, x, y, box_w, fontsize, line_h, pad_x, pad_y, style,
     return rect
 
 
+def format_text_for_stamp(text: str) -> str:
+    """
+    Cleans up LaTeX math notation and Markdown formatting for clean,
+    readable stamping on the PDF.
+    """
+    if not text:
+        return ""
+    import re
+    s = text
+    # Clean Markdown formatting
+    s = re.sub(r'\*\*(.*?)\*\*', r'\1', s)
+    s = re.sub(r'\*(.*?)\*', r'\1', s)
+    s = re.sub(r'`([^`]+)`', r'\1', s)
+
+    # Fractions & Roots
+    s = re.sub(r'\\frac\{([^{}]+)\}\{([^{}]+)\}', r'\1/\2', s)
+    s = re.sub(r'\\sqrt\{([^{}]+)\}', r'√(\1)', s)
+
+    # Math symbols
+    replacements = [
+        (r'\\pm(?![a-zA-Z])', '±'), (r'\\mp(?![a-zA-Z])', '∓'),
+        (r'\\times(?![a-zA-Z])', '×'), (r'\\div(?![a-zA-Z])', '÷'),
+        (r'\\cdot(?![a-zA-Z])', '·'), (r'\\leq?(?![a-zA-Z])', '≤'),
+        (r'\\geq?(?![a-zA-Z])', '≥'), (r'\\neq(?![a-zA-Z])', '≠'),
+        (r'\\approx(?![a-zA-Z])', '≈'), (r'\\equiv(?![a-zA-Z])', '≡'),
+        (r'\\infty(?![a-zA-Z])', '∞'), (r'\\to(?![a-zA-Z])', '→'),
+        (r'\\rightarrow(?![a-zA-Z])', '→'), (r'\\leftarrow(?![a-zA-Z])', '←'),
+        (r'\\in(?![a-zA-Z])', '∈'), (r'\\notin(?![a-zA-Z])', '∉'),
+        (r'\\subset(?![a-zA-Z])', '⊂'), (r'\\cup(?![a-zA-Z])', '∪'),
+        (r'\\cap(?![a-zA-Z])', '∩'), (r'\\forall(?![a-zA-Z])', '∀'),
+        (r'\\exists(?![a-zA-Z])', '∃'), (r'\\alpha(?![a-zA-Z])', 'α'),
+        (r'\\beta(?![a-zA-Z])', 'β'), (r'\\gamma(?![a-zA-Z])', 'γ'),
+        (r'\\delta(?![a-zA-Z])', 'δ'), (r'\\theta(?![a-zA-Z])', 'θ'),
+        (r'\\lambda(?![a-zA-Z])', 'λ'), (r'\\mu(?![a-zA-Z])', 'μ'),
+        (r'\\pi(?![a-zA-Z])', 'π'), (r'\\sigma(?![a-zA-Z])', 'σ'),
+        (r'\\omega(?![a-zA-Z])', 'ω'), (r'\\dots(?![a-zA-Z])', '…'),
+        (r'\\cdots(?![a-zA-Z])', '…'), (r'\\quad(?![a-zA-Z])', ' '),
+        (r'\\qquad(?![a-zA-Z])', '  '), (r'\\text\{([^{}]+)\}', r'\1')
+    ]
+    for pattern, repl in replacements:
+        s = re.sub(pattern, repl, s)
+
+    # Superscripts
+    sup_map = {'0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹', '+': '⁺', '-': '⁻', 'n': 'ⁿ', 'x': 'ˣ'}
+    for k, v in sup_map.items():
+        s = s.replace('^' + k, v).replace('^{' + k + '}', v)
+
+    # Subscripts
+    sub_map = {'0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉', 'i': 'ᵢ', 'j': 'ⱼ', 'k': 'ₖ'}
+    for k, v in sub_map.items():
+        s = s.replace('_' + k, v).replace('_{' + k + '}', v)
+
+    # Strip surrounding $ and $$
+    s = re.sub(r'\$\$([^\$]+)\$\$', r'\1', s)
+    s = re.sub(r'\$([^\$]+)\$', r'\1', s)
+    return re.sub(r'  +', ' ', s).strip()
+
+
 def _stamp_text_block(doc, page_index: int, cx: float, cy: float, text: str, style: dict, ready: set):
     latin_font, cjk_font, cjk_file, symbol_font, symbol_file = annotation_fonts()
+    text = format_text_for_stamp(text or "")
     text = (text or "").replace("\r\n", "\n").replace("\r", "\n").strip()
     if not text:
         text = " "

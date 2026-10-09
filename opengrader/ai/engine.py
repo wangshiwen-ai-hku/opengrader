@@ -294,3 +294,101 @@ def batch_grade_students(
                 "status": "error",
                 "error": str(e)
             }
+
+
+def verify_single_error(
+    student_id: str,
+    error_item: Dict[str, Any],
+    verifier_model: Optional[str] = None,
+    max_retries: int = 3
+) -> Dict[str, Any]:
+    """
+    Arbitrates a single proposed error against the official solution using a senior reasoning model (e.g. Gemini 3.7 Flash).
+    Returns verdict: ACCEPTED (valid error), REJECTED (false positive), or MODIFIED.
+    """
+    from ..store import store
+    import pymupdf
+
+    s = store.get_by_id(student_id)
+    if not s:
+        raise KeyError(f"Student {student_id} not found")
+
+    pdf_path = store.get_pdf_path(student_id, graded=False)
+    if not pdf_path or not pdf_path.exists():
+        raise FileNotFoundError(f"PDF not found for student {student_id}")
+
+    if not verifier_model:
+        verifier_model = "gemini-3.7-flash"
+
+    provider = get_provider(verifier_model)
+    q_imgs, sol_imgs = get_question_and_solution_images()
+
+    doc_st = pymupdf.open(str(pdf_path))
+    st_imgs = []
+    for page in doc_st:
+        st_imgs.extend(render_page_safe_jpgs(page, max_dim=1600))
+    doc_st.close()
+
+    q_name = error_item.get("q") or error_item.get("sub_part") or "Target Question"
+    title = error_item.get("title_zh") or error_item.get("title_en") or "Claimed Error"
+    detail = error_item.get("detail_zh") or error_item.get("detail_en") or ""
+    page = error_item.get("page", 1)
+    deduction = error_item.get("deduction_tiers", 1)
+
+    verification_prompt = f"""
+You are the SENIOR MATHEMATICAL ARBITRATION EXPERT & CHIEF VERIFIER for University Mathematics (MATH1009).
+
+A primary grading AI previously reviewed this student's submission and proposed the following deduction:
+- Target Question: {q_name}
+- Page in Student's Submission: Page {page}
+- Claimed Error Title: {title}
+- Claimed Error Description: {detail}
+- Proposed Deduction: {deduction} grade tier(s)
+
+YOUR SOLE MISSION:
+Conduct a rigorous mathematical arbitration to decide whether this deduction is valid or a false positive.
+
+Rules of Arbitration:
+1. Compare the student's actual handwritten/typed solution on Page {page} against the Official Solution Key.
+2. Determine if the student's solution is mathematically sound:
+   - If the student used a valid alternative method, different substitution, notation variant, or arrived at the right logic/answer through sound steps, this is a FALSE POSITIVE. You must REJECT the deduction.
+   - If the student actually made an arithmetic error, sign error, flawed deduction, incorrect domain, or omitted an explicitly required question step, you must ACCEPT the deduction.
+   - If the error exists but the severity/description should be modified, return MODIFIED.
+3. Be fair, objective, and authoritative. Do not penalize students for minor formatting or harmless stylistic variations.
+
+OUTPUT FORMAT:
+Return strictly a valid JSON object matching this schema:
+{{
+  "status": "ACCEPTED" | "REJECTED" | "MODIFIED",
+  "verdict_zh": "中文简短判决 (例如: 驳回扣分：推导在数学上等效正确 / 确认扣分：存在实质算术错误)",
+  "verdict_en": "Concise English verdict",
+  "reasoning": "Detailed step-by-step mathematical explanation supporting your arbitration verdict",
+  "confirmed_deduction_tiers": 0,
+  "revised_detail_en": "Updated English feedback for the student",
+  "confidence": "HIGH" | "MEDIUM" | "LOW"
+}}
+"""
+
+    verdict = provider.grade_submission(
+        student_info=s,
+        question_images=q_imgs,
+        solution_images=sol_imgs,
+        student_images=st_imgs,
+        prompt=verification_prompt,
+        max_retries=max_retries
+    )
+
+    if not isinstance(verdict, dict):
+        raise ValueError("Verifier returned invalid JSON")
+
+    verdict.setdefault("status", "ACCEPTED")
+    verdict.setdefault("verdict_zh", "已完成校验")
+    verdict.setdefault("verdict_en", "Verification completed")
+    verdict.setdefault("reasoning", "")
+    verdict.setdefault("confirmed_deduction_tiers", deduction if verdict.get("status") == "ACCEPTED" else 0)
+    verdict.setdefault("revised_detail_en", detail)
+    verdict.setdefault("confidence", "HIGH")
+    verdict["model_used"] = verifier_model
+
+    return verdict
+
