@@ -408,7 +408,10 @@ def _annotation_display(ann: dict) -> str:
         return f"\u2713 {label}"
     if ann_type in ("error", "incorrect", "partial"):
         if q_label and text:
-            return f"\u2717 [{q_label}]: {text}"
+            clean_text = text.strip()
+            if clean_text.startswith(f"[{q_label}]") or clean_text.startswith(f"[{q_label}]:"):
+                return f"\u2717 {clean_text}"
+            return f"\u2717 [{q_label}]: {clean_text}"
         if q_label:
             return f"\u2717 [{q_label}]"
         return f"\u2717 {text}" if text else "\u2717"

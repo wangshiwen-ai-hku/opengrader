@@ -43,10 +43,12 @@ class GeminiProvider(BaseAIProvider):
         from google import genai
         from google.genai import types
 
-        # Priority 1: Direct API Key
+        # Priority 1: Direct API Key (AI Studio, or Vertex AI Express Mode if GOOGLE_GENAI_USE_VERTEXAI=true)
         if self.api_key:
+            use_vertex = os.environ.get("GOOGLE_GENAI_USE_VERTEXAI", "").strip().lower() in ("1", "true", "yes")
             self._client = genai.Client(
                 api_key=self.api_key,
+                vertexai=use_vertex if use_vertex else None,
                 http_options=types.HttpOptions(
                     headers={"User-Agent": "opengrader-app"},
                     timeout=120000
@@ -132,6 +134,7 @@ class GeminiProvider(BaseAIProvider):
             except Exception as e:
                 last_exc = e
                 err_str = str(e)
+                print(f"❌ [Gemini {self.model_name}] 错误 (尝试 {attempt}/{max_retries}) [{student_info.get('name')}]: {err_str}")
                 if attempt < max_retries:
                     wait_sec = min(30, 6 * attempt)
                     time.sleep(wait_sec)

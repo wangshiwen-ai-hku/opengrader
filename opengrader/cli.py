@@ -210,6 +210,25 @@ def cmd_start(args):
     host = args.host or getattr(config, "HOST", "127.0.0.1")
     port = args.port or getattr(config, "PORT", 8765)
 
+    import socket
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    sock.settimeout(0.8)
+    try:
+        sock.connect((host, port))
+        sock.close()
+        print_banner()
+        print(f"✨ OpenGrader 服务已经在后台稳定运行中！")
+        print(f"   访问地址: http://{host}:{port}")
+        if not args.no_browser and getattr(config, "AUTO_OPEN_BROWSER", True):
+            print("   正在为您打开浏览器...")
+            webbrowser.open(f"http://{host}:{port}")
+        return
+    except Exception:
+        try:
+            sock.close()
+        except Exception:
+            pass
+
     print_banner()
     print(f"🌐 Starting OpenGrader Web Workstation...")
     print(f"   URL: http://{host}:{port}")
@@ -359,6 +378,62 @@ def cmd_clean_graded(args):
                 print(f"   📁 {zp.name:<45} | Size: {format_size(zp.stat().st_size)}")
     print("=" * 72)
 
+def cmd_autopilot(args):
+    print_banner()
+    start_no = getattr(args, "start", None)
+    end_no = getattr(args, "end", None)
+    model = getattr(args, "model", "gemini-3.7-flash")
+    print(f"🚀 启动 AutoPilot 全自动接管...")
+    print(f"   目标范围: 第 {start_no or '首位未评'} 份 → 第 {end_no or '末位全量'} 份")
+    print(f"   高级模型: {model}")
+    print(f"   处理规则: 自动跳过已批改作业，正常作业深度仲裁盖章，存疑作业自动跳过留待人工 Review！")
+    print("------------------------------------------------------------------------")
+    try:
+        from opengrader.autopilot import autopilot
+    except ImportError:
+        from autopilot import autopilot
+
+    started = autopilot.start(start_student_no=start_no, end_student_no=end_no, model_name=model)
+    if not started:
+        print("⚠️ AutoPilot 已经在运行中。")
+        return
+
+    try:
+        while autopilot.is_running:
+            time.sleep(1)
+            p = autopilot.get_progress()
+            print(f"\r[{p['status_detail']}] 自动采纳: {p['auto_accepted_count']} | 存疑: {p['doubt_count']} | 跳过: {p['skipped_count']}", end="", flush=True)
+        print("\n\n✅ AutoPilot 运行结束。")
+    except KeyboardInterrupt:
+        print("\n🛑 收到中断信号，正在停止 AutoPilot...")
+        autopilot.stop()
+        time.sleep(1)
+        print("已停止。")
+
+def cmd_organize(args):
+    print_banner()
+    from opengrader.adapter import detect_structure, convert_flat_to_folders, convert_folders_to_flat
+    target_dir = Path(args.target).resolve() if args.target else getattr(config, "WORK_DIR", Path.cwd())
+    print(f"📁 Target Directory: {target_dir}")
+    info = detect_structure(target_dir)
+    print(f"   Current Structure: {info['type'].upper()} ({info['folder_count']} folders, {info['flat_file_count']} flat files)")
+    if info['question_pdf']:
+        print(f"   Question PDF:      {info['question_pdf']}")
+    if info['solution_pdf']:
+        print(f"   Solution PDF:      {info['solution_pdf']}")
+    print()
+
+    if args.to_folders:
+        print("🚀 Converting flat submissions into nested folders (Assignment 1 & 2 format)...")
+        res = convert_flat_to_folders(target_dir, dry_run=args.dry_run)
+        print(f"✅ Converted: {res['converted_count']} files into student folders.")
+    elif args.to_flat:
+        print("🚀 Converting nested folders back into flat files...")
+        res = convert_folders_to_flat(target_dir, dry_run=args.dry_run)
+        print(f"✅ Flattened: {res['flattened_count']} files across {res['folders_count']} folders.")
+    else:
+        print("ℹ️  Use --to-folders to batch organize into student folders, or --to-flat to flatten back.")
+
 def main():
     parser = argparse.ArgumentParser(
         prog="grade",
@@ -476,6 +551,40 @@ def main():
             help="Simulate cleanup and print stats without modifying any files"
         )
 
+    # organize / adapter
+    for sub_name in ("organize", "adapter"):
+        p_org = subparsers.add_parser(
+            sub_name,
+            help="Adapt/convert between flat LMS files and nested student folders"
+        )
+        p_org.add_argument(
+            "target",
+            nargs="?",
+            default=None,
+            help="Path to assignment directory (defaults to current work dir)"
+        )
+        p_org.add_argument(
+            "--to-folders",
+            action="store_true",
+            help="Batch organize flat submissions into student folders (Assignment 1 & 2 format)"
+        )
+        p_org.add_argument(
+            "--to-flat",
+            action="store_true",
+            help="Batch flatten student folders into flat submission files"
+        )
+        p_org.add_argument(
+            "--dry-run",
+            action="store_true",
+            help="Simulate conversion without moving files"
+        )
+
+    # autopilot
+    p_auto = subparsers.add_parser("autopilot", help="AutoPilot autonomous grading takeover starting from Nth student")
+    p_auto.add_argument("--start", type=int, default=None, help="Start student number (1-based, default: first ungraded)")
+    p_auto.add_argument("--end", type=int, default=None, help="End student number (1-based, default: end of cohort)")
+    p_auto.add_argument("--model", type=str, default="gemini-3.7-flash", help="AI model to use (default: gemini-3.7-flash)")
+
     args = parser.parse_args()
 
     # Default action: start workstation if no subcommand given
@@ -499,6 +608,10 @@ def main():
         cmd_batch_ai(args)
     elif args.command in ("clean-graded", "pack"):
         cmd_clean_graded(args)
+    elif args.command in ("organize", "adapter"):
+        cmd_organize(args)
+    elif args.command == "autopilot":
+        cmd_autopilot(args)
 
 if __name__ == "__main__":
     main()

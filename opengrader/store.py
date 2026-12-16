@@ -55,19 +55,48 @@ class StudentStore:
                 except Exception:
                     pass
 
+        # 3. Fallback: If original files were cleaned/archived, use the graded_*.pdf!
+        graded_files = [f for f in folder_path.iterdir() if not f.name.startswith(".") and f.name.startswith("graded_")]
+        for f in graded_files:
+            if f.name.lower().endswith(".pdf"):
+                return f.name
+        for f in graded_files:
+            if f.is_file():
+                try:
+                    with open(f, "rb") as fp:
+                        if fp.read(5).startswith(b"%PDF-"):
+                            return f.name
+                except Exception:
+                    pass
+
         return None
 
     def scan_and_merge(self) -> List[Dict[str, Any]]:
         from collections import defaultdict
         excel_students = get_excel_students(score_col=getattr(config, "TARGET_SCORE_COL", 7))
 
-        # Scan submission directories (ordered deterministically)
+        # Check for nested submission directories first
         base_dir = config.BASE_DIR
         submission_dirs = defaultdict(list)
         for entry in sorted(base_dir.iterdir(), key=lambda p: p.name):
             if entry.is_dir() and "_assignsubmission_file" in entry.name:
                 name_prefix = entry.name.split("_")[0].strip().lower()
                 submission_dirs[name_prefix].append(entry)
+
+        # If no directories, check for flat LMS submission files
+        submission_files = defaultdict(list)
+        is_flat = False
+        if not submission_dirs:
+            import re
+            flat_pattern = re.compile(r"^(.*?)_([0-9]+)_assignsubmission_file_(.*)$")
+            for entry in sorted(base_dir.iterdir(), key=lambda p: p.name):
+                if entry.is_file() and not entry.name.startswith(".") and not entry.name.startswith("graded_"):
+                    m = flat_pattern.match(entry.name)
+                    if m:
+                        name_prefix = m.group(1).strip().lower()
+                        submission_files[name_prefix].append(entry)
+            if submission_files:
+                is_flat = True
 
         # Load existing json cache if present
         existing_data = {}
@@ -89,12 +118,19 @@ class StudentStore:
             student_id = str(s["uni_no"]) if s["uni_no"] else f"row_{s['row']}"
             prev = existing_data.get(student_id) or existing_data.get(clean_name, {})
 
-            # Folder match: pop the next folder matching this student's name
-            folder_list = submission_dirs.get(clean_name, [])
-            folder_entry = folder_list.pop(0) if folder_list else None
-            has_sub = folder_entry is not None
-            folder_name = folder_entry.name if folder_entry else ""
-            pdf_name = self._find_pdf_in_folder(folder_entry) if folder_entry else None
+            if is_flat:
+                file_list = submission_files.get(clean_name, [])
+                file_entry = file_list.pop(0) if file_list else None
+                folder_name = ""
+                pdf_name = file_entry.name if file_entry else None
+                has_sub = bool(file_entry and pdf_name)
+            else:
+                # Folder match: pop the next folder matching this student's name
+                folder_list = submission_dirs.get(clean_name, [])
+                folder_entry = folder_list.pop(0) if folder_list else None
+                folder_name = folder_entry.name if folder_entry else ""
+                pdf_name = self._find_pdf_in_folder(folder_entry) if folder_entry else None
+                has_sub = bool(folder_entry and pdf_name)
 
             # Preserve grade/score from JSON, or fallback to Excel existing_score
             grade = prev.get("grade")
@@ -103,6 +139,7 @@ class StudentStore:
             stamped = prev.get("stamped", False)
             graded_at = prev.get("graded_at")
             ai_suggestion = prev.get("ai_suggestion", None)
+            autopilot_review = prev.get("autopilot_review", None)
 
             if grade is None and score is None and s["existing_score"] is not None:
                 score = float(s["existing_score"])
@@ -111,6 +148,15 @@ class StudentStore:
                     if abs(pts - score) < 1e-4:
                         grade = g
                         break
+
+            orig_filename = pdf_name or ""
+            while orig_filename.startswith("graded_"):
+                orig_filename = orig_filename[7:]
+            orig_exists = (config.BASE_DIR / folder_name / orig_filename).exists() if (folder_name and orig_filename) else False
+            has_graded_copy = bool(folder_name and pdf_name and (config.BASE_DIR / folder_name / f"graded_{orig_filename}").exists())
+
+            is_archived = has_graded_copy and not orig_exists
+            is_locked = bool(is_archived or (grade is not None and has_graded_copy))
 
             item = {
                 "id": student_id,
@@ -128,9 +174,14 @@ class StudentStore:
                 "grade": grade,
                 "score": score,
                 "remark": remark,
-                "stamped": stamped,
+                "stamped": stamped or has_graded_copy,
                 "graded_at": graded_at,
                 "ai_suggestion": ai_suggestion,
+                "autopilot_review": autopilot_review,
+                "is_archived": is_archived,
+                "is_locked": is_locked,
+                "has_graded_pdf": has_graded_copy,
+                "has_score": grade is not None,
             }
             merged.append(item)
 
@@ -154,39 +205,68 @@ class StudentStore:
 
     def get_pdf_path(self, student_id: str, graded: bool = False) -> Optional[Path]:
         s = self.get_by_id(student_id)
-        if not s or not s["has_submission"] or not s["pdf_filename"]:
+        if not s or not s.get("has_submission") or not s.get("pdf_filename"):
             return None
-        folder = config.BASE_DIR / s["folder_name"]
+        folder = config.BASE_DIR / s["folder_name"] if s.get("folder_name") else config.BASE_DIR
 
         orig_filename = s["pdf_filename"]
         while orig_filename.startswith("graded_"):
             orig_filename = orig_filename[7:]
 
+        graded_path = folder / f"graded_{orig_filename}"
+        orig_path = folder / orig_filename
+        direct_path = folder / s["pdf_filename"]
+
         if graded:
-            graded_path = folder / f"graded_{orig_filename}"
             if graded_path.exists():
                 return graded_path
-            # Fallback to original if graded copy not yet stamped
-            return folder / orig_filename
+            if direct_path.exists() and direct_path.name.startswith("graded_"):
+                return direct_path
+            if orig_path.exists():
+                return orig_path
+            return None
 
-        return folder / orig_filename
+        # Viewing original / working copy:
+        if orig_path.exists():
+            return orig_path
+        if graded_path.exists():
+            return graded_path
+        if direct_path.exists():
+            return direct_path
+
+        return None
 
     def graded_pdf_path(self, student: Dict[str, Any]) -> Optional[Path]:
         """Path of the stamped copy only. Missing files are not replaced by the original."""
-        if not student.get("has_submission") or not student.get("pdf_filename") or not student.get("folder_name"):
+        if not student.get("has_submission") or not student.get("pdf_filename"):
             return None
         orig_filename = student["pdf_filename"]
         while orig_filename.startswith("graded_"):
             orig_filename = orig_filename[7:]
-        path = config.BASE_DIR / student["folder_name"] / f"graded_{orig_filename}"
+        folder = config.BASE_DIR / student["folder_name"] if student.get("folder_name") else config.BASE_DIR
+        path = folder / f"graded_{orig_filename}"
         if path.is_file() and path.stat().st_size > 0:
             return path
+        direct = folder / student["pdf_filename"]
+        if direct.is_file() and direct.name.startswith("graded_") and direct.stat().st_size > 0:
+            return direct
         return None
 
     def annotate_file_status(self, student: Dict[str, Any]) -> Dict[str, Any]:
         grade = student.get("grade")
         student["has_score"] = grade not in (None, "") and student.get("score") is not None
-        student["has_graded_pdf"] = self.graded_pdf_path(student) is not None
+        has_graded = self.graded_pdf_path(student) is not None
+        student["has_graded_pdf"] = has_graded
+
+        # Determine if locked/archived
+        folder = config.BASE_DIR / student["folder_name"] if student.get("folder_name") else config.BASE_DIR
+        orig_filename = student.get("pdf_filename") or ""
+        while orig_filename.startswith("graded_"):
+            orig_filename = orig_filename[7:]
+        orig_exists = (folder / orig_filename).exists() if orig_filename else False
+
+        student["is_archived"] = has_graded and not orig_exists
+        student["is_locked"] = bool(student.get("is_archived") or (student.get("has_score") and has_graded))
         return student
 
     def audit_progress(self) -> Dict[str, int]:
@@ -334,6 +414,40 @@ class StudentStore:
         result["stamp_error"] = stamp_error
         return result
 
+
+    def reset_grades_from(self, start_student_no: int = 12) -> int:
+        """
+        Resets grades, scores, remarks, stamped flags, and deletes graded_*.pdf
+        for all students from start_student_no (1-indexed) onwards.
+        Preserves students 1 to (start_student_no - 1) untouched.
+        """
+        start_idx = max(0, start_student_no - 1)
+        count = 0
+        with self._lock:
+            for s in self.students[start_idx:]:
+                s["grade"] = None
+                s["score"] = None
+                s["remark"] = ""
+                s["stamped"] = False
+                s["graded_at"] = None
+                s["autopilot_review"] = None
+                pdf_path = self.get_pdf_path(s["id"], graded=True)
+                if pdf_path and pdf_path.exists():
+                    try:
+                        pdf_path.unlink()
+                    except Exception:
+                        pass
+                count += 1
+            self.save()
+        return count
+
+    def set_autopilot_review(self, student_id: str, review_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        s = self.get_by_id(student_id)
+        if not s:
+            return None
+        s["autopilot_review"] = review_data
+        self.save()
+        return s
 
     def set_ai_suggestion(self, student_id: str, suggestion: Dict[str, Any]) -> Dict[str, Any]:
         s = self.get_by_id(student_id)

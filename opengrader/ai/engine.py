@@ -257,13 +257,21 @@ def grade_student(
 def batch_grade_students(
     limit: Optional[int] = None,
     force: bool = False,
-    model_name: Optional[str] = None
+    model_name: Optional[str] = None,
+    start_student_no: Optional[int] = None,
+    end_student_no: Optional[int] = None
 ):
     from ..store import store
+    store.load()
     students = store.get_all()
+
+    start_idx = max(0, start_student_no - 1) if start_student_no is not None else 0
+    end_idx = min(len(students) - 1, end_student_no - 1) if end_student_no is not None else len(students) - 1
+
+    target_slice = students[start_idx : end_idx + 1]
     candidates = [
-        s for s in students 
-        if s["has_submission"] and (force or not s.get("ai_suggestion"))
+        s for s in target_slice 
+        if s.get("has_submission") and s.get("pdf_filename") and (force or not s.get("ai_suggestion"))
     ]
 
     if limit and limit > 0:
@@ -318,7 +326,7 @@ def verify_single_error(
         raise FileNotFoundError(f"PDF not found for student {student_id}")
 
     if not verifier_model:
-        verifier_model = "gemini-3.7-flash"
+        verifier_model = getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
 
     provider = get_provider(verifier_model)
     q_imgs, sol_imgs = get_question_and_solution_images()
@@ -335,8 +343,9 @@ def verify_single_error(
     page = error_item.get("page", 1)
     deduction = error_item.get("deduction_tiers", 1)
 
+    course = getattr(config, "COURSE_NAME", "University Course")
     verification_prompt = f"""
-You are the SENIOR MATHEMATICAL ARBITRATION EXPERT & CHIEF VERIFIER for University Mathematics (MATH1009).
+You are the SENIOR MATHEMATICAL ARBITRATION EXPERT & CHIEF VERIFIER for {course}.
 
 A primary grading AI previously reviewed this student's submission and proposed the following deduction:
 - Target Question: {q_name}
@@ -354,7 +363,11 @@ Rules of Arbitration:
    - If the student used a valid alternative method, different substitution, notation variant, or arrived at the right logic/answer through sound steps, this is a FALSE POSITIVE. You must REJECT the deduction.
    - If the student actually made an arithmetic error, sign error, flawed deduction, incorrect domain, or omitted an explicitly required question step, you must ACCEPT the deduction.
    - If the error exists but the severity/description should be modified, return MODIFIED.
-3. Be fair, objective, and authoritative. Do not penalize students for minor formatting or harmless stylistic variations.
+3. VISUAL GROUNDING (LOCATION):
+   - Visually locate where {q_name} is written on Page {page} of the student's submission.
+   - Return normalized coordinates (0.0 to 1.0) for the top/start of the target question/error:
+     `x_pct`: horizontal position (e.g. 0.08 for left column, 0.40 for middle column, 0.70 for right column)
+     `y_pct`: vertical position (0.05 near top of page to 0.85 near bottom)
 
 OUTPUT FORMAT:
 Return strictly a valid JSON object matching this schema:
@@ -364,8 +377,10 @@ Return strictly a valid JSON object matching this schema:
   "verdict_en": "Concise English verdict",
   "reasoning": "Detailed step-by-step mathematical explanation supporting your arbitration verdict",
   "confirmed_deduction_tiers": 0,
-  "revised_detail_en": "Updated English feedback for the student",
-  "confidence": "HIGH" | "MEDIUM" | "LOW"
+  "revised_detail_en": "Clear, concise English feedback explaining the specific mistake for the student stamp (e.g. 'Sign error in equation elimination')",
+  "confidence": "HIGH" | "MEDIUM" | "LOW",
+  "x_pct": 0.12,
+  "y_pct": 0.25
 }}
 """
 
@@ -391,4 +406,43 @@ Return strictly a valid JSON object matching this schema:
     verdict["model_used"] = verifier_model
 
     return verdict
+
+
+def locate_question_on_page(pdf_path: Path, page_num: int, q_label: str) -> Optional[Tuple[float, float]]:
+    """
+    Tries to locate the question label on the given PDF page using PyMuPDF text search.
+    Returns (x_pct, y_pct) if found, or None.
+    """
+    try:
+        import pymupdf
+        import re
+        doc = pymupdf.open(str(pdf_path))
+        target_idx = page_num - 1
+        if 0 <= target_idx < len(doc):
+            page = doc[target_idx]
+            pw, ph = page.rect.width, page.rect.height
+            q_clean = q_label.strip()
+            
+            # Extract digits e.g. 6 from 'Q6' or '6(b)'
+            m = re.search(r'\d+', q_clean)
+            q_digits = m.group(0) if m else ""
+            
+            candidates = [q_clean]
+            if q_digits:
+                candidates.extend([f"Q{q_digits}", f"{q_digits})", f"{q_digits}.", f"({q_digits})", f"Question {q_digits}"])
+
+            for cand in candidates:
+                rects = page.search_for(cand)
+                if rects:
+                    r = rects[0]
+                    # Anchor slightly to the right of the question label
+                    x_pct = min(0.85, max(0.05, (r.x0) / pw))
+                    y_pct = min(0.85, max(0.05, (r.y0) / ph))
+                    doc.close()
+                    return x_pct, y_pct
+        doc.close()
+    except Exception:
+        pass
+    return None
+
 

@@ -31,11 +31,20 @@ cp .env.example .env
 1. 在 GCP 控制台中为项目启用 Vertex AI API。
 2. 创建 Service Account（服务账号）并授予 `Vertex AI User` 权限。
 3. 生成并下载 JSON 密钥文件，重命名为 `credentials.json` 放置在项目根目录（或设置 `GOOGLE_APPLICATION_CREDENTIALS` 环境变量）。
-4. 在 `.env` 中设置：
+4. 在 `.env` 中设置（**注意：使用服务账号时请将 `GEMINI_API_KEY` 留空或注释掉**）：
    ```ini
+   GOOGLE_APPLICATION_CREDENTIALS=/path/to/credentials.json
    GOOGLE_CLOUD_PROJECT=your-gcp-project-id
    GOOGLE_CLOUD_LOCATION=global
    ```
+
+### 方式三：Google Cloud Vertex AI Express Mode（API Key 直连 Vertex AI）
+如果你使用的是 Vertex AI Express Mode 生成的 API Key，可在 `.env` 中设置：
+```ini
+GEMINI_API_KEY=your_vertex_express_api_key
+GOOGLE_GENAI_USE_VERTEXAI=true
+DEFAULT_AI_MODEL=gemini-2.5-flash
+```
 
 ---
 

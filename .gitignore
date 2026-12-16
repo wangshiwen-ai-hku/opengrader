@@ -6,7 +6,10 @@
 .env
 .env.*
 !.env.example
+env.sh
+env*.sh
 credentials.json
+private*.json
 service-account*.json
 tactile-*.json
 client_secret*.json
@@ -14,10 +17,12 @@ client_secret*.json
 *.key
 *.p12
 
+# Local scratch & personal test scripts
+test.py
+test_*.py
+model_comparison_results.json
 
-*.xlsx
-outputs
-# 2. Student Submissions & Course Data (NEVER COMMIT)
+# 2. Student Submissions, Outputs & Course Data (NEVER COMMIT)
 *_assignsubmission_file/
 *_assignsubmission_file
 *.xlsx
@@ -25,6 +30,7 @@ outputs
 *.csv
 grades_data.json
 backups/
+outputs/
 student_records/
 *.pdf
 # Exception: Documentation diagrams or sample templates

@@ -1,7 +1,31 @@
 import os
 import sys
+import shutil
 from pathlib import Path
 from typing import Optional, List, Dict, Any
+
+# Protect against [Errno 5] Input/output error when daemonized or detached from terminal
+class _SafeStream:
+    def __init__(self, stream):
+        self._stream = stream
+    def write(self, data):
+        try:
+            return self._stream.write(data)
+        except OSError:
+            pass
+    def flush(self):
+        try:
+            return self._stream.flush()
+        except OSError:
+            pass
+    def __getattr__(self, name):
+        return getattr(self._stream, name)
+
+if sys.stdout is not None:
+    sys.stdout = _SafeStream(sys.stdout)
+if sys.stderr is not None:
+    sys.stderr = _SafeStream(sys.stderr)
+
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
@@ -11,11 +35,13 @@ from pydantic import BaseModel
 try:
     from . import config
     from .store import store
+    from .autopilot import autopilot
     from .ai.engine import grade_student, batch_grade_students, verify_single_error
     from .ai.pricing import MODEL_PRICING, generate_comparison_table, estimate_submission_cost
 except ImportError:
     import config
     from store import store
+    from autopilot import autopilot
     from ai.engine import grade_student, batch_grade_students, verify_single_error
     from ai.pricing import MODEL_PRICING, generate_comparison_table, estimate_submission_cost
 
@@ -44,7 +70,7 @@ class AiGradeRequest(BaseModel):
 class VerifyErrorRequest(BaseModel):
     error_index: int
     error_item: Dict[str, Any]
-    model: Optional[str] = "gemini-3.7-flash"
+    model: Optional[str] = None
 
 class ApplyVerificationRequest(BaseModel):
     action: str  # "reject" or "modify"
@@ -55,18 +81,39 @@ class BatchAiRequest(BaseModel):
     limit: Optional[int] = None
     force: Optional[bool] = False
     model: Optional[str] = None
+    start_student_no: Optional[int] = None
+    end_student_no: Optional[int] = None
+
+class AutoPilotRequest(BaseModel):
+    start_student_no: Optional[int] = None
+    end_student_no: Optional[int] = None
+    model: Optional[str] = None
+    force: Optional[bool] = False
+
+class ResetGradesRequest(BaseModel):
+    start_student_no: int = 12
+
+class ArchiveCleanupRequest(BaseModel):
+    target_dirs: Optional[List[str]] = None
+    delete_originals_in_graded: Optional[bool] = True
+    delete_ungraded_folders: Optional[bool] = True
+    clean_all_assignments: Optional[bool] = True
+    dry_run: Optional[bool] = False
 
 class PackGradedRequest(BaseModel):
     target_dir: Optional[str] = None
     output_dir: Optional[str] = None
     zip_name: Optional[str] = None
     compress_pdf: Optional[bool] = True
-    delete_originals: Optional[bool] = True
-    quality: Optional[int] = 80
+    delete_originals: Optional[bool] = False
+    clean_in_place: Optional[bool] = False
+    quality: Optional[int] = 28
     max_dim: Optional[int] = 2048
-    under_100m: Optional[bool] = False
+    under_100m: Optional[bool] = True
     split: Optional[int] = None
     dry_run: Optional[bool] = False
+    only_graded: Optional[bool] = True
+    max_student_no: Optional[int] = None
 
 class SetScoreColumnRequest(BaseModel):
     col: int
@@ -176,8 +223,11 @@ def get_pricing_table():
 @app.get("/api/students")
 def list_students(
     filter: Optional[str] = Query("all", pattern="^(all|pending|graded|unsubmitted)$"),
-    search: Optional[str] = None
+    search: Optional[str] = None,
+    refresh: bool = Query(False)
 ):
+    if refresh:
+        store.load()
     students = store.get_all()
     if search:
         s_lower = search.strip().lower()
@@ -200,6 +250,11 @@ def list_students(
         "total": len(students),
         "students": students
     }
+
+@app.post("/api/rescan")
+def rescan_store():
+    store.load()
+    return {"success": True, "total": len(store.get_all()), "stats": store.get_stats()}
 
 @app.get("/api/students/{student_id}")
 def get_student(student_id: str):
@@ -255,6 +310,9 @@ def ai_grade_student_endpoint(student_id: str, req: Optional[AiGradeRequest] = N
             "student": store.get_by_id(student_id)
         }
     except Exception as e:
+        import traceback
+        traceback.print_exc()
+        print(f"❌ [AI Grade Error] Student {student_id}: {e}")
         raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/students/{student_id}/clear-ai")
@@ -268,7 +326,7 @@ def clear_student_ai(student_id: str):
 @app.post("/api/students/{student_id}/verify-error")
 def verify_error_endpoint(student_id: str, req: VerifyErrorRequest):
     try:
-        model = req.model or "gemini-3.7-flash"
+        model = req.model or getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
         verdict = verify_single_error(
             student_id=student_id,
             error_item=req.error_item,
@@ -371,24 +429,38 @@ def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
 
     req = req or PackGradedRequest()
     target_dir = Path(req.target_dir).resolve() if req.target_dir else getattr(config, "WORK_DIR", Path.cwd())
-    output_dir = Path(req.output_dir).resolve() if req.output_dir else (getattr(config, "WORK_DIR", Path.cwd()) / "outputs")
+
+    # Output to outputs/<assignment> and package root outputs
+    assign_slug = getattr(config, "ASSIGNMENT_NAME", "graded").replace(" ", "").lower()
+    default_out = (config.PACKAGE_DIR.parent / "outputs" / assign_slug)
+    output_dir = Path(req.output_dir).resolve() if req.output_dir else default_out
+    output_dir.mkdir(parents=True, exist_ok=True)
 
     try:
-        stats = clean_and_compress_graded_folder(
-            target_dir=target_dir,
-            compress_pdf=bool(req.compress_pdf),
-            max_dim=req.max_dim or 2048,
-            quality=req.quality or 80,
-            delete_originals=bool(req.delete_originals),
-            dry_run=bool(req.dry_run),
-        )
+        stats = {}
+        # Only clean in-place if explicitly asked
+        if req.clean_in_place or (req.delete_originals and not req.under_100m):
+            stats = clean_and_compress_graded_folder(
+                target_dir=target_dir,
+                compress_pdf=bool(req.compress_pdf),
+                max_dim=req.max_dim or 2048,
+                quality=req.quality or 80,
+                delete_originals=bool(req.delete_originals),
+                dry_run=bool(req.dry_run),
+            )
+
         zip_paths = []
         if not req.dry_run:
+            only_graded = True if req.only_graded is None else bool(req.only_graded)
             if req.under_100m:
                 zp = create_under100m_submission_zip(
                     target_dir=target_dir,
                     output_dest=output_dir,
                     zip_name=req.zip_name,
+                    dpi=66,
+                    quality=req.quality or 28,
+                    only_graded=only_graded,
+                    max_student_no=req.max_student_no,
                 )
                 zip_paths.append(zp)
             elif req.split and req.split > 1:
@@ -397,6 +469,7 @@ def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
                     output_dest=output_dir,
                     num_parts=req.split,
                     zip_prefix=req.zip_name,
+                    only_graded=only_graded,
                 )
                 zip_paths.extend(zps)
             else:
@@ -404,8 +477,18 @@ def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
                     target_dir=target_dir,
                     output_dest=output_dir,
                     zip_name=req.zip_name,
+                    only_graded=only_graded,
                 )
                 zip_paths.append(zp)
+
+        # Also copy resulting zip to target_dir if target_dir != output_dir for direct access
+        for p in list(zip_paths):
+            try:
+                dest_in_target = target_dir / p.name
+                if dest_in_target != p:
+                    shutil.copy2(str(p), str(dest_in_target))
+            except Exception:
+                pass
 
         return {
             "success": True,
@@ -414,7 +497,8 @@ def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
                 {
                     "name": p.name,
                     "path": str(p),
-                    "size": p.stat().st_size if p.exists() else 0
+                    "size": p.stat().st_size if p.exists() else 0,
+                    "download_url": f"/api/download-zip?path={p}"
                 }
                 for p in zip_paths
             ]
@@ -423,9 +507,74 @@ def pack_graded_endpoint(req: Optional[PackGradedRequest] = None):
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@app.get("/api/download-zip")
+def download_zip(path: str):
+    p = Path(path).resolve()
+    if not p.exists() or p.suffix.lower() != ".zip":
+        raise HTTPException(status_code=404, detail="File not found")
+    return FileResponse(
+        path=str(p),
+        filename=p.name,
+        media_type="application/zip",
+    )
+
+
+@app.post("/api/archive-cleanup")
+def archive_cleanup_endpoint(req: Optional[ArchiveCleanupRequest] = None):
+    req = req or ArchiveCleanupRequest()
+    try:
+        from opengrader.cleaner import cleanup_assignment_residuals
+    except ImportError:
+        try:
+            from .cleaner import cleanup_assignment_residuals
+        except ImportError:
+            from cleaner import cleanup_assignment_residuals
+
+    results = []
+    work_dir = Path(getattr(config, "WORK_DIR", Path.cwd())).resolve()
+
+    if req.clean_all_assignments:
+        parent_dir = work_dir.parent
+        candidate_dirs = [
+            d for d in sorted(parent_dir.iterdir())
+            if d.is_dir() and "assignment" in d.name.lower()
+        ] if parent_dir.is_dir() else [work_dir]
+    elif req.target_dirs:
+        candidate_dirs = [Path(d).resolve() for d in req.target_dirs]
+    else:
+        candidate_dirs = [work_dir]
+
+    total_saved_bytes = 0
+    for d in candidate_dirs:
+        if d.exists() and d.is_dir():
+            res = cleanup_assignment_residuals(
+                target_dir=d,
+                backup_to_outputs=True,
+                delete_originals_in_graded=bool(req.delete_originals_in_graded),
+                delete_ungraded_folders=bool(req.delete_ungraded_folders),
+                dry_run=bool(req.dry_run),
+            )
+            results.append(res)
+            total_saved_bytes += res["total_saved_bytes"]
+
+    return {
+        "success": True,
+        "results": results,
+        "total_saved_bytes": total_saved_bytes,
+        "total_saved_mb": round(total_saved_bytes / (1024 * 1024), 2),
+        "total_saved_gb": round(total_saved_bytes / (1024 * 1024 * 1024), 2),
+    }
+
+
 
 import threading
 import time
+
+def safe_print(*args, **kwargs):
+    try:
+        print(*args, **kwargs)
+    except Exception:
+        pass
 
 class BackgroundGrader:
     def __init__(self):
@@ -442,9 +591,17 @@ class BackgroundGrader:
         self._thread = None
         self.model = None
 
-    def start(self, limit: Optional[int] = None, force: bool = False, model: Optional[str] = None):
+    def start(
+        self, 
+        limit: Optional[int] = None, 
+        force: bool = False, 
+        model: Optional[str] = None,
+        start_student_no: Optional[int] = None,
+        end_student_no: Optional[int] = None
+    ):
         if self.is_running:
             return False
+        store.load()
         self.is_running = True
         self.stop_requested = False
         self.total = 0
@@ -452,12 +609,18 @@ class BackgroundGrader:
         self.success_count = 0
         self.fail_count = 0
         self.last_error = None
-        self.model = model or getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
+        self.model = model or getattr(config, "DEFAULT_AI_MODEL", "gemini-3.5-flash")
         self.status_detail = f"正在初始化后台批改 ({self.model})..."
 
         def run():
             try:
-                for step in batch_grade_students(limit=limit, force=force, model_name=self.model):
+                for step in batch_grade_students(
+                    limit=limit, 
+                    force=force, 
+                    model_name=self.model,
+                    start_student_no=start_student_no,
+                    end_student_no=end_student_no
+                ):
                     if self.stop_requested:
                         self.status_detail = "已暂停"
                         break
@@ -468,14 +631,17 @@ class BackgroundGrader:
                     if step["status"] == "success":
                         self.success_count += 1
                         self.status_detail = f"已完成 {step['name']} ({step['suggested_grade']})"
+                        safe_print(f"[Batch AI] ✅ [{self.current}/{self.total}] {step['name']} -> {step['suggested_grade']}")
                     else:
                         self.fail_count += 1
                         self.last_error = f"{step['name']}: {step.get('error')}"
-                        self.status_detail = f"失败 {step['name']}"
+                        self.status_detail = f"失败 {step['name']}: {step.get('error')}"
+                        safe_print(f"❌ [Batch AI 失败] [{self.current}/{self.total}] {self.last_error}")
                     time.sleep(0.5)
             except Exception as e:
                 self.last_error = str(e)
                 self.status_detail = f"异常终止: {e}"
+                safe_print(f"❌ [Batch AI 异常终止] {e}")
             finally:
                 self.is_running = False
                 if not self.stop_requested:
@@ -517,7 +683,13 @@ bg_grader = BackgroundGrader()
 @app.post("/api/batch-ai/start")
 @app.post("/api/ai-batch-start")
 def start_batch_ai(req: BatchAiRequest):
-    started = bg_grader.start(limit=req.limit, force=req.force, model=req.model)
+    started = bg_grader.start(
+        limit=req.limit, 
+        force=req.force, 
+        model=req.model,
+        start_student_no=req.start_student_no,
+        end_student_no=req.end_student_no
+    )
     if not started:
         raise HTTPException(status_code=400, detail="后台评估任务已在运行中")
     return {"success": True, "progress": bg_grader.get_progress()}
@@ -543,6 +715,49 @@ def retry_failed_batch_ai():
     bg_grader.reset()
     started = bg_grader.start(limit=None, force=False)
     return {"success": started, "progress": bg_grader.get_progress()}
+
+@app.post("/api/autopilot/start")
+def start_autopilot(req: Optional[AutoPilotRequest] = None):
+    start_no = req.start_student_no if req and req.start_student_no is not None else None
+    end_no = req.end_student_no if req and req.end_student_no is not None else None
+    model = req.model if req and req.model else getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
+    force = bool(req.force) if req and req.force is not None else False
+    started = autopilot.start(start_student_no=start_no, end_student_no=end_no, model_name=model, force=force)
+    if not started:
+        raise HTTPException(status_code=400, detail="AutoPilot 任务已在运行中")
+    return {"success": True, "progress": autopilot.get_progress()}
+
+@app.get("/api/autopilot/status")
+def get_autopilot_status():
+    return autopilot.get_progress()
+
+@app.post("/api/autopilot/stop")
+def stop_autopilot():
+    autopilot.stop()
+    return {"success": True, "message": "已发送 AutoPilot 停止请求"}
+
+class ArbitrateStudentRequest(BaseModel):
+    model: Optional[str] = None
+
+@app.post("/api/students/{student_id}/arbitrate")
+def arbitrate_single_student_endpoint(student_id: str, req: Optional[ArbitrateStudentRequest] = None):
+    try:
+        model = req.model if req and req.model else getattr(config, "DEFAULT_AI_MODEL", "gemini-2.5-flash")
+        res = autopilot.arbitrate_student(student_id=student_id, verifier_model=model)
+        return res
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/reset-grades-from")
+def reset_grades_from_endpoint(req: ResetGradesRequest):
+    count = store.reset_grades_from(req.start_student_no)
+    return {
+        "success": True,
+        "reset_count": count,
+        "message": f"已成功重置第 {req.start_student_no} 份及以后的全部成绩与盖章（共 {count} 人），前 {req.start_student_no - 1} 份完好保留"
+    }
 
 @app.post("/api/sync")
 @app.post("/api/sync-excel")

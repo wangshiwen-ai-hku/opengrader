@@ -1,47 +1,60 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>OpenGrader • 通用多模态 AI 极速批改工作台</title>
   <!-- KaTeX CSS & JS (Self-hosted with CDN fallback) -->
-  <link rel="stylesheet" href="/static/vendor/katex.min.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';">
-  <script src="/static/vendor/katex.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';"></script>
-  <script src="/static/vendor/auto-render.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';"></script>
+  <link rel="stylesheet" href="/static/vendor/katex.min.css"
+    onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css';">
+  <script src="/static/vendor/katex.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js';"></script>
+  <script src="/static/vendor/auto-render.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js';"></script>
   <!-- Marked.js Markdown Parser -->
-  <script src="/static/vendor/marked.min.js" onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js';"></script>
+  <script src="/static/vendor/marked.min.js"
+    onerror="this.onerror=null;this.src='https://cdn.jsdelivr.net/npm/marked@11.1.1/marked.min.js';"></script>
   <style>
     /* KaTeX & Markdown Rendering Styles */
     .katex {
       font-size: 1.05em;
       text-rendering: auto;
     }
+
     .katex-display {
       margin: 6px 0 !important;
       overflow-x: auto;
       overflow-y: hidden;
     }
+
     .ai-rich-text {
       line-height: 1.55;
       word-break: break-word;
     }
+
     .ai-rich-text p {
       margin: 4px 0;
     }
+
     .ai-rich-text p:first-child {
       margin-top: 0;
     }
+
     .ai-rich-text p:last-child {
       margin-bottom: 0;
     }
+
     .ai-rich-text strong {
       color: #38bdf8;
       font-weight: 700;
     }
+
     .ai-rich-text em {
       color: #cbd5e1;
       font-style: italic;
     }
+
     .ai-rich-text code {
       background: rgba(0, 0, 0, 0.45);
       padding: 1px 5px;
@@ -51,6 +64,7 @@
       color: #fcd34d;
       border: 1px solid rgba(255, 255, 255, 0.1);
     }
+
     .ai-stamp-preview-container {
       margin-top: 8px;
       background: rgba(15, 23, 42, 0.85);
@@ -68,9 +82,11 @@
       filter: blur(8px) !important;
       user-select: none !important;
     }
+
     body.privacy-mode .student-privacy-badge {
       display: inline-block !important;
     }
+
     .student-privacy-badge {
       display: none;
       background: rgba(239, 68, 68, 0.2);
@@ -81,6 +97,7 @@
       border: 1px solid rgba(239, 68, 68, 0.4);
       margin-left: 8px;
     }
+
     :root {
       --bg-primary: #070b14;
       --bg-secondary: #131c2e;
@@ -118,35 +135,49 @@
     header {
       background: var(--bg-secondary);
       border-bottom: 1px solid var(--border-color);
-      padding: 6px 14px;
+      padding: 4px 10px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      height: 52px;
+      height: 48px;
       z-index: 20;
-      gap: 10px;
+      gap: 6px;
       white-space: nowrap;
       user-select: none;
       overflow-x: auto;
       overflow-y: hidden;
-      scrollbar-width: none;
+      scrollbar-width: thin;
     }
-    header::-webkit-scrollbar {
-      display: none;
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: nowrap;
+      flex-shrink: 0;
     }
 
     .top-controls {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 5px;
       flex-wrap: nowrap;
+      flex-shrink: 0;
+    }
+
+    .top-controls .btn {
+      padding: 4px 8px;
+      font-size: 11.5px;
+      flex-shrink: 0;
     }
 
     /* Dropdown menu for secondary tools */
     .dropdown {
       position: relative;
       display: inline-block;
+      flex-shrink: 0;
     }
+
     .dropdown-menu {
       display: none;
       position: absolute;
@@ -161,9 +192,11 @@
       z-index: 100;
       padding: 6px 0;
     }
+
     .dropdown-menu.show {
       display: block;
     }
+
     .dropdown-item {
       display: flex;
       align-items: center;
@@ -178,26 +211,30 @@
       cursor: pointer;
       transition: background 0.15s, color 0.15s;
     }
+
     .dropdown-item:hover {
       background: rgba(56, 189, 248, 0.15);
       color: #38bdf8;
     }
 
+
     .progress-box {
       display: flex;
       align-items: center;
-      gap: 8px;
-      padding: 4px 10px;
-      border-radius: 8px;
-      font-size: 12px;
+      gap: 6px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-size: 11.5px;
       user-select: none;
       white-space: nowrap;
+      flex-shrink: 0;
     }
 
     .confirmed-box {
       background: rgba(16, 185, 129, 0.08);
       border: 1px solid rgba(16, 185, 129, 0.3);
     }
+
     .ai-prog-box {
       background: rgba(168, 85, 247, 0.08);
       border: 1px solid rgba(168, 85, 247, 0.3);
@@ -208,7 +245,7 @@
       color: #94a3b8;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
     }
 
     .text-green {
@@ -222,10 +259,10 @@
     }
 
     .progress-bar-bg {
-      width: 85px;
-      height: 7px;
+      width: 65px;
+      height: 6px;
       background: #1e293b;
-      border-radius: 4px;
+      border-radius: 3px;
       overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
@@ -254,6 +291,7 @@
       cursor: pointer;
       line-height: 1.3;
     }
+
     .btn-stop-mini:hover {
       background: rgba(239, 68, 68, 0.45);
     }
@@ -285,6 +323,7 @@
       border-color: #38bdf8;
       color: #fff;
     }
+
     .btn-primary:hover {
       background: #0369a1;
     }
@@ -294,6 +333,7 @@
       border-color: #10b981;
       color: #fff;
     }
+
     .btn-green:hover {
       background: #047857;
     }
@@ -303,6 +343,7 @@
       border-color: #a855f7;
       color: #fff;
     }
+
     .btn-purple:hover {
       background: #6b21a8;
     }
@@ -312,6 +353,7 @@
       border-color: #ef4444;
       color: #fff;
     }
+
     .btn-red:hover {
       background: #991b1b;
     }
@@ -325,6 +367,7 @@
       user-select: none;
       color: var(--text-muted);
     }
+
     .toggle-switch input {
       accent-color: var(--accent);
       cursor: pointer;
@@ -362,7 +405,8 @@
       z-index: 10;
     }
 
-    .toolbar-left, .toolbar-right {
+    .toolbar-left,
+    .toolbar-right {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -375,6 +419,7 @@
       padding: 2px;
       border: 1px solid var(--border-color);
     }
+
     .layout-btn {
       padding: 4px 10px;
       font-size: 12px;
@@ -384,6 +429,7 @@
       cursor: pointer;
       border-radius: 4px;
     }
+
     .layout-btn.active {
       background: #0284c7;
       color: #fff;
@@ -398,6 +444,7 @@
       border-radius: 6px;
       overflow: hidden;
     }
+
     .tool-btn-group button {
       background: transparent;
       border: none;
@@ -407,9 +454,11 @@
       cursor: pointer;
       border-right: 1px solid var(--border-color);
     }
+
     .tool-btn-group button:last-child {
       border-right: none;
     }
+
     .tool-btn-group button:hover {
       background: var(--bg-tertiary);
     }
@@ -459,9 +508,17 @@
     }
 
     @keyframes pulseHighlight {
-      0% { transform: scale(1); }
-      50% { transform: scale(1.02); }
-      100% { transform: scale(1); }
+      0% {
+        transform: scale(1);
+      }
+
+      50% {
+        transform: scale(1.02);
+      }
+
+      100% {
+        transform: scale(1);
+      }
     }
 
     .page-header-bar {
@@ -516,15 +573,18 @@
       cursor: grab;
       animation: popIn 0.15s ease-out;
     }
+
     .annotation-marker.dragging {
       cursor: grabbing;
       z-index: 30;
     }
-    .annotation-marker > .marker-label-text {
+
+    .annotation-marker>.marker-label-text {
       white-space: normal;
       word-break: break-word;
       display: inline;
     }
+
     /* Strictly protect KaTeX internal spans from wrapping or breaking */
     .annotation-marker .katex,
     .annotation-marker .katex * {
@@ -533,6 +593,7 @@
       overflow-wrap: normal !important;
       letter-spacing: normal !important;
     }
+
     .annotation-marker .katex {
       display: inline-block !important;
       line-height: 1 !important;
@@ -540,31 +601,42 @@
       text-indent: 0 !important;
       font-size: 1.02em !important;
     }
+
     .annotation-marker .katex .base {
       display: inline-block !important;
       white-space: nowrap !important;
     }
+
     .annotation-marker .katex-html {
       display: inline-block !important;
       white-space: nowrap !important;
       overflow: visible !important;
     }
+
     @keyframes popIn {
-      from { opacity: 0; }
-      to { opacity: 1; }
+      from {
+        opacity: 0;
+      }
+
+      to {
+        opacity: 1;
+      }
     }
+
     .marker-error {
       font-size: calc(10 * var(--pt, 1px));
       background: rgb(255, 240, 240);
       color: rgb(179, 20, 20);
       border-color: rgb(217, 38, 38);
     }
+
     .marker-correct {
       font-size: calc(11 * var(--pt, 1px));
       background: rgb(240, 255, 240);
       color: rgb(13, 115, 46);
       border-color: rgb(26, 166, 77);
     }
+
     .marker-del-btn {
       position: absolute;
       top: 0;
@@ -574,6 +646,7 @@
       padding: 0 2px;
       line-height: 1;
     }
+
     .annotation-marker:hover .marker-del-btn,
     .annotation-marker.dragging .marker-del-btn {
       opacity: 0.85;
@@ -585,6 +658,7 @@
       padding: 60px 20px;
       max-width: 480px;
     }
+
     .empty-icon {
       font-size: 52px;
       margin-bottom: 16px;
@@ -604,10 +678,12 @@
       user-select: none;
       transition: background 0.15s;
     }
+
     .resizer-bar:hover,
     .resizer-bar.dragging {
       background: rgba(56, 189, 248, 0.25);
     }
+
     .resizer-handle {
       width: 4px;
       height: 52px;
@@ -615,6 +691,7 @@
       background: var(--border-color);
       transition: all 0.15s ease;
     }
+
     .resizer-bar:hover .resizer-handle,
     .resizer-bar.dragging .resizer-handle {
       background: var(--accent);
@@ -637,10 +714,12 @@
       position: relative;
       transition: width 0.18s cubic-bezier(0.16, 1, 0.3, 1);
     }
+
     .sidebar.resizing {
       transition: none !important;
       user-select: none;
     }
+
     .sidebar-inner-zoom {
       zoom: var(--sidebar-zoom, 1);
       display: flex;
@@ -659,24 +738,30 @@
       gap: 12px;
       user-select: none;
     }
+
     .sidebar-top-group {
       display: flex;
       align-items: center;
       gap: 6px;
     }
+
     .sidebar-top-label {
       font-size: 11.5px;
       font-weight: 600;
       color: var(--text-muted);
     }
-    .ratio-btn-group, .zoom-btn-group {
+
+    .ratio-btn-group,
+    .zoom-btn-group {
       display: flex;
       background: var(--bg-primary);
       border: 1px solid var(--border-color);
       border-radius: 6px;
       overflow: hidden;
     }
-    .ratio-btn, .zoom-btn {
+
+    .ratio-btn,
+    .zoom-btn {
       background: transparent;
       border: none;
       color: var(--text-muted);
@@ -687,13 +772,18 @@
       border-right: 1px solid var(--border-color);
       transition: all 0.15s ease;
     }
-    .ratio-btn:last-child, .zoom-btn:last-child {
+
+    .ratio-btn:last-child,
+    .zoom-btn:last-child {
       border-right: none;
     }
-    .ratio-btn:hover, .zoom-btn:hover {
+
+    .ratio-btn:hover,
+    .zoom-btn:hover {
       color: #fff;
       background: var(--bg-tertiary);
     }
+
     .ratio-btn.active {
       background: #0284c7;
       color: #fff;
@@ -734,11 +824,13 @@
       border-radius: 6px;
       margin-top: 10px;
     }
+
     .grade-badge-active {
       background: rgba(16, 185, 129, 0.2);
       color: var(--accent-green);
       border: 1px solid var(--accent-green);
     }
+
     .grade-badge-none {
       background: rgba(148, 163, 184, 0.1);
       color: var(--text-muted);
@@ -752,7 +844,7 @@
       border-radius: 10px;
       padding: 14px 16px;
       margin-bottom: 16px;
-      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
     }
 
     .ai-card-header {
@@ -824,11 +916,13 @@
       align-items: center;
       gap: 4px;
     }
+
     .ai-q-pill:hover {
       transform: translateY(-2px);
       filter: brightness(1.25);
-      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
     }
+
     .ai-q-page {
       font-size: 11.5px;
       font-weight: 700;
@@ -837,16 +931,19 @@
       border-radius: 4px;
       letter-spacing: -0.2px;
     }
+
     .ai-q-correct {
       background: rgba(16, 185, 129, 0.2);
       color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.4);
     }
+
     .ai-q-partial {
       background: rgba(245, 158, 11, 0.25);
       color: #fbbf24;
       border: 1px solid rgba(245, 158, 11, 0.5);
     }
+
     .ai-q-incorrect {
       background: rgba(239, 68, 68, 0.25);
       color: #f87171;
@@ -859,6 +956,7 @@
       gap: 4px;
       margin-left: 8px;
     }
+
     .page-q-tag {
       font-size: 11px;
       font-weight: 700;
@@ -868,16 +966,19 @@
       user-select: none;
       letter-spacing: 0.2px;
     }
+
     .page-q-tag-correct {
       background: rgba(16, 185, 129, 0.25);
       color: #34d399;
       border: 1px solid rgba(16, 185, 129, 0.5);
     }
+
     .page-q-tag-partial {
       background: rgba(245, 158, 11, 0.3);
       color: #fcd34d;
       border: 1px solid rgba(245, 158, 11, 0.6);
     }
+
     .page-q-tag-incorrect {
       background: rgba(239, 68, 68, 0.3);
       color: #fca5a5;
@@ -888,7 +989,7 @@
       color: #cbd5e1;
       line-height: 1.5;
       font-size: 13px;
-      background: rgba(0,0,0,0.3);
+      background: rgba(0, 0, 0, 0.3);
       padding: 8px 12px;
       border-radius: 6px;
     }
@@ -900,6 +1001,7 @@
       gap: 12px;
       margin-top: 6px;
     }
+
     .ai-error-header {
       font-size: 14px;
       font-weight: 800;
@@ -911,6 +1013,7 @@
       letter-spacing: 0.4px;
       padding: 2px 0;
     }
+
     .ai-error-card {
       background: rgba(239, 68, 68, 0.08);
       border: 1px solid rgba(239, 68, 68, 0.35);
@@ -919,13 +1022,15 @@
       display: flex;
       flex-direction: column;
       gap: 8px;
-      box-shadow: 0 4px 12px rgba(0,0,0,0.2);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
     }
+
     .ai-error-top {
       display: flex;
       align-items: center;
       justify-content: space-between;
     }
+
     .ai-error-tag {
       background: rgba(239, 68, 68, 0.25);
       color: #fca5a5;
@@ -940,14 +1045,17 @@
       border: 1px solid rgba(239, 68, 68, 0.45);
       transition: background 0.15s;
     }
+
     .ai-error-tag:hover {
       background: rgba(239, 68, 68, 0.45);
     }
+
     .ai-error-zh {
       font-size: 14px;
       color: #f8fafc;
       line-height: 1.6;
     }
+
     .ai-error-en {
       font-size: 13.5px;
       color: #cbd5e1;
@@ -957,11 +1065,13 @@
       border-left: 3px solid #38bdf8;
       line-height: 1.55;
     }
+
     .ai-error-actions {
       display: flex;
       gap: 8px;
       margin-top: 4px;
     }
+
     .ai-error-btn-stamp {
       background: #0284c7;
       color: #fff;
@@ -976,9 +1086,11 @@
       gap: 5px;
       transition: background 0.15s;
     }
+
     .ai-error-btn-stamp:hover {
       background: #0369a1;
     }
+
     .ai-stamp-bar {
       display: flex;
       flex: 0 0 auto;
@@ -991,17 +1103,21 @@
       z-index: 50;
       transition: all 0.18s ease;
     }
+
     .ai-stamp-bar[hidden] {
       display: none !important;
     }
+
     .ai-stamp-bar.is-mini {
       padding: 5px 14px;
       background: rgba(12, 35, 64, 0.92);
       border-bottom: 1.5px solid #0284c7;
     }
+
     .ai-stamp-bar.is-mini .ai-stamp-expand-body {
       display: none !important;
     }
+
     .ai-stamp-header {
       display: flex;
       align-items: center;
@@ -1009,6 +1125,7 @@
       gap: 10px;
       min-height: 26px;
     }
+
     .ai-stamp-header-left {
       display: flex;
       align-items: center;
@@ -1017,6 +1134,7 @@
       min-width: 0;
       overflow: hidden;
     }
+
     .ai-stamp-badge {
       display: inline-flex;
       align-items: center;
@@ -1030,6 +1148,7 @@
       white-space: nowrap;
       letter-spacing: 0.3px;
     }
+
     .ai-stamp-q-tag {
       background: rgba(56, 189, 248, 0.15);
       border: 1px solid rgba(56, 189, 248, 0.45);
@@ -1042,10 +1161,12 @@
       cursor: pointer;
       transition: all 0.15s;
     }
+
     .ai-stamp-q-tag:hover {
       background: rgba(56, 189, 248, 0.3);
       color: #fff;
     }
+
     .ai-stamp-mini-summary {
       font-size: 12px;
       color: #cbd5e1;
@@ -1059,39 +1180,46 @@
       border: 1px solid rgba(255, 255, 255, 0.08);
       cursor: pointer;
     }
+
     .ai-stamp-mini-summary:hover {
       border-color: #38bdf8;
       color: #fff;
     }
+
     .ai-stamp-guide-hint {
       font-size: 11.5px;
       color: #38bdf8;
       font-weight: 500;
       white-space: nowrap;
     }
+
     .ai-stamp-header-right {
       display: flex;
       align-items: center;
       gap: 6px;
       white-space: nowrap;
     }
+
     .ai-stamp-btn-tool {
       padding: 3px 8px;
       font-size: 11.5px;
       border-radius: 4px;
       height: 26px;
     }
+
     .ai-stamp-expand-body {
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
       margin-top: 6px;
     }
+
     .ai-stamp-col {
       display: flex;
       flex-direction: column;
       min-width: 0;
     }
+
     .ai-stamp-col-header {
       display: flex;
       align-items: center;
@@ -1102,11 +1230,13 @@
       margin-bottom: 3px;
       padding: 0 2px;
     }
+
     .ai-stamp-col-hint {
       font-size: 10.5px;
       color: #64748b;
       font-weight: normal;
     }
+
     .ai-stamp-bar textarea {
       width: 100%;
       height: 52px;
@@ -1123,11 +1253,13 @@
       font-family: inherit;
       transition: border-color 0.15s;
     }
+
     .ai-stamp-bar textarea:focus {
       outline: none;
       border-color: #38bdf8;
       box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.25);
     }
+
     .ai-stamp-preview-box {
       width: 100%;
       height: 52px;
@@ -1143,16 +1275,20 @@
       line-height: 1.45;
       word-break: break-word;
     }
+
     .ai-stamp-preview-box p {
       margin: 0 0 4px 0;
     }
+
     .ai-stamp-preview-box p:last-child {
       margin-bottom: 0;
     }
+
     .pages-scroll-container.placing .page-img-container {
       outline: 2px solid rgba(56, 189, 248, 0.55);
       outline-offset: -2px;
     }
+
     .audit-summary {
       padding: 8px 20px;
       font-size: 12.5px;
@@ -1160,6 +1296,7 @@
       background: rgba(15, 23, 42, 0.35);
       border-bottom: 1px solid var(--border-color);
     }
+
     .ai-no-error-badge {
       background: rgba(16, 185, 129, 0.15);
       border: 1px solid rgba(16, 185, 129, 0.35);
@@ -1183,6 +1320,7 @@
       cursor: pointer;
       transition: opacity 0.15s;
     }
+
     .ai-btn-apply:hover {
       opacity: 0.9;
     }
@@ -1199,6 +1337,7 @@
       border: 1px solid var(--border-color);
       font-size: 13px;
     }
+
     .tool-chip {
       padding: 5px 12px;
       border-radius: 6px;
@@ -1210,6 +1349,7 @@
       font-weight: 600;
       transition: all 0.15s ease;
     }
+
     .tool-chip.active {
       background: #0284c7;
       border-color: #38bdf8;
@@ -1302,10 +1442,12 @@
       color: #fca5a5;
       padding: 10px;
     }
+
     .zero-btn:hover {
       background: rgba(239, 68, 68, 0.3);
       border-color: #ef4444;
     }
+
     .zero-btn.selected {
       background: #dc2626;
       color: #fff;
@@ -1322,6 +1464,7 @@
       color: #cbd5e1;
       margin-bottom: 14px;
     }
+
     .rubric-hint strong {
       color: var(--accent-amber);
     }
@@ -1330,6 +1473,7 @@
     .remark-box {
       margin-bottom: 16px;
     }
+
     .remark-box input {
       width: 100%;
       background: var(--bg-primary);
@@ -1339,6 +1483,7 @@
       color: #fff;
       font-size: 14px;
     }
+
     .remark-box input:focus {
       outline: none;
       border-color: var(--accent);
@@ -1352,6 +1497,7 @@
       gap: 10px;
       background: var(--bg-secondary);
     }
+
     .nav-footer .btn {
       flex: 1;
       justify-content: center;
@@ -1371,10 +1517,12 @@
       z-index: 100;
       display: none;
     }
+
     .drawer-overlay.active {
       display: flex;
       justify-content: flex-end;
     }
+
     .drawer-content {
       width: 680px;
       max-width: 90vw;
@@ -1385,10 +1533,17 @@
       flex-direction: column;
       animation: slideIn 0.25s ease-out;
     }
+
     @keyframes slideIn {
-      from { transform: translateX(100%); }
-      to { transform: translateX(0); }
+      from {
+        transform: translateX(100%);
+      }
+
+      to {
+        transform: translateX(0);
+      }
     }
+
     .drawer-header {
       padding: 14px 20px;
       border-bottom: 1px solid var(--border-color);
@@ -1397,6 +1552,7 @@
       justify-content: space-between;
       font-weight: 700;
     }
+
     .drawer-body {
       flex: 1;
       overflow-y: auto;
@@ -1421,9 +1577,11 @@
       align-items: center;
       justify-content: center;
     }
+
     .modal-overlay.active {
       display: flex;
     }
+
     .modal-box {
       width: 960px;
       max-height: 85vh;
@@ -1432,9 +1590,10 @@
       border-radius: 12px;
       display: flex;
       flex-direction: column;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.6);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.6);
       overflow: hidden;
     }
+
     .modal-header {
       padding: 16px 20px;
       border-bottom: 1px solid var(--border-color);
@@ -1442,6 +1601,7 @@
       align-items: center;
       justify-content: space-between;
     }
+
     .modal-search {
       padding: 12px 20px;
       border-bottom: 1px solid var(--border-color);
@@ -1449,6 +1609,7 @@
       gap: 10px;
       background: rgba(15, 23, 42, 0.5);
     }
+
     .modal-search input {
       flex: 1;
       background: var(--bg-primary);
@@ -1458,6 +1619,7 @@
       color: #fff;
       font-size: 13px;
     }
+
     .modal-search select {
       background: var(--bg-primary);
       color: #fff;
@@ -1466,22 +1628,26 @@
       padding: 0 10px;
       font-size: 13px;
     }
+
     .modal-list {
       flex: 1;
       overflow-y: auto;
       max-height: 55vh;
     }
+
     .modal-item {
       padding: 10px 20px;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      border-bottom: 1px solid rgba(255,255,255,0.05);
+      border-bottom: 1px solid rgba(255, 255, 255, 0.05);
       cursor: pointer;
     }
+
     .modal-item:hover {
       background: #334155;
     }
+
     .modal-item.active {
       background: #0284c7;
       color: #fff;
@@ -1494,7 +1660,7 @@
       border: 1px solid var(--border-color);
       border-radius: 10px;
       padding: 24px;
-      box-shadow: 0 20px 40px rgba(0,0,0,0.7);
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.7);
     }
 
     /* Toast Notification */
@@ -1507,7 +1673,7 @@
       color: #fff;
       padding: 10px 20px;
       border-radius: 8px;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
       font-size: 14px;
       font-weight: 600;
       line-height: 1.45;
@@ -1518,6 +1684,7 @@
       pointer-events: none;
       transition: all 0.25s ease;
     }
+
     .toast-box.show {
       opacity: 1;
       transform: translateX(-50%) translateY(-10px);
@@ -1528,13 +1695,16 @@
       display: inline-block;
       width: 14px;
       height: 14px;
-      border: 2px solid rgba(255,255,255,0.3);
+      border: 2px solid rgba(255, 255, 255, 0.3);
       border-radius: 50%;
       border-top-color: #fff;
       animation: spin 0.8s linear infinite;
     }
+
     @keyframes spin {
-      to { transform: rotate(360deg); }
+      to {
+        transform: rotate(360deg);
+      }
     }
 
     /* Column Selector Box */
@@ -1549,6 +1719,7 @@
       height: 32px;
       box-sizing: border-box;
     }
+
     .score-col-select {
       background: rgba(15, 23, 42, 0.85);
       color: #38bdf8;
@@ -1560,41 +1731,47 @@
       cursor: pointer;
       outline: none;
     }
+
     .score-col-select:focus {
       border-color: #38bdf8;
       box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);
     }
   </style>
 </head>
+
 <body>
 
   <!-- Header: Removed front title, added Dual Progress Bars (Confirmed & AI Pre-grade) -->
   <!-- Header: Streamlined, never overflows horizontally -->
   <header>
-    <div style="display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; flex-shrink: 0;">
+    <div class="header-left">
       <!-- Progress 1: Confirmed by teacher -->
-      <div class="progress-box confirmed-box" title="这里只统计已经有分数的人数。批注 PDF 是否写好，打开学生名单看每一行。">
-        <span class="prog-label">✅ 已确认:</span>
-        <div class="progress-bar-bg">
+      <div class="progress-box confirmed-box" title="这里只统计已经有分数的人数。批注 PDF 是否写好，打开学生名单看每一行。" style="padding: 3px 6px;">
+        <span class="prog-label" style="font-size: 11px;">✅ 已确认:</span>
+        <div class="progress-bar-bg" style="width: 44px; height: 6px;">
           <div id="progFill" class="progress-bar-fill fill-green"></div>
         </div>
-        <strong id="progText" class="text-green">0 / 436 (0%)</strong>
+        <strong id="progText" class="text-green" style="font-size: 11px;">0 / 436 (0%)</strong>
       </div>
 
       <!-- Progress 2: Background AI pre-graded -->
-      <div class="progress-box ai-prog-box" title="后台 AI 预判总进度">
-        <span class="prog-label">🤖 AI预批:</span>
-        <div class="progress-bar-bg">
+      <div class="progress-box ai-prog-box" title="后台 AI 预判总进度" style="padding: 3px 6px;">
+        <span class="prog-label" style="font-size: 11px;">🤖 AI预批:</span>
+        <div class="progress-bar-bg" style="width: 44px; height: 6px;">
           <div id="aiProgFill" class="progress-bar-fill fill-purple"></div>
         </div>
-        <strong id="aiProgText" class="text-purple">0 / 436 (0%)</strong>
+        <strong id="aiProgText" class="text-purple" style="font-size: 11px;">0 / 436 (0%)</strong>
 
-        <!-- Live background status indicator when actively running -->
-        <div id="aiRunningPill" style="display:none; align-items:center; gap:6px; margin-left:4px;">
+        <!-- Parallel background status indicators -->
+        <div id="batchAiRunningPill" style="display:none; align-items:center; gap:4px; margin-left:3px;">
           <span class="spinner" style="border-top-color:#c084fc; width:10px; height:10px;"></span>
-          <span id="aiRunningCurrent" style="font-size:11px; color:#c7d2fe; max-width:160px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
-          <button onclick="stopBatchAi()" class="btn-stop-mini" title="停止后台AI预批">⏹ 停止</button>
-          <button onclick="resetBatchAi()" class="btn-stop-mini" style="background:rgba(239,68,68,0.25);color:#fca5a5;border:1px solid rgba(239,68,68,0.5);" title="卡住时点击强制复位状态">⚡复位</button>
+          <span id="batchAiRunningCurrent" style="font-size:11px; color:#c7d2fe; max-width:85px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button onclick="stopBatchAi()" class="btn-stop-mini" title="暂停预判">⏹</button>
+        </div>
+        <div id="autoPilotRunningPill" style="display:none; align-items:center; gap:4px; margin-left:4px; padding-left:4px; border-left:1px solid rgba(255,255,255,0.2);">
+          <span class="spinner" style="border-top-color:#38bdf8; width:10px; height:10px;"></span>
+          <span id="autoPilotRunningCurrent" style="font-size:11px; color:#7dd3fc; max-width:90px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button onclick="stopAutoPilotUI()" class="btn-stop-mini" style="background:rgba(2,132,199,0.3);color:#7dd3fc;border:1px solid rgba(56,189,248,0.4);" title="暂停巡航">⏹</button>
         </div>
       </div>
     </div>
@@ -1602,42 +1779,58 @@
     <!-- Right Controls: Always fits within any laptop screen -->
     <div class="top-controls">
       <!-- 👥 学生列表 is FRONT AND CENTER, highlighted with keyboard shortcut (L) -->
-      <button class="btn btn-primary" onclick="openStudentListModal()" title="快捷键: L (随时随地按 L 键打开或关闭)" style="font-weight: 600; padding: 5px 12px; background: #2563eb; border-color: #3b82f6;">
-        <span>👥 学生列表 (L)</span>
+      <button class="btn btn-primary" onclick="openStudentListModal()" title="快捷键: L (随时随地按 L 键打开或关闭)" style="font-weight: 600; padding: 4px 9px; background: #2563eb; border-color: #3b82f6;">
+        <span>👥 名单(L)</span>
       </button>
 
       <!-- Assignment Column Selector -->
-      <div class="column-selector-box" title="选择当前作业打分并写入 Excel 的目标列">
+      <div class="column-selector-box" title="选择当前作业打分并写入 Excel 的目标列" style="padding: 2px 6px; height: 30px;">
         <span style="font-size: 11px; font-weight: 600; color: #a5b4fc;">🎯 登记列:</span>
-        <select id="scoreColSelect" onchange="onScoreColumnChange(this.value)" class="score-col-select">
-          <option value="7">A2 Score (G列)</option>
+        <select id="scoreColSelect" onchange="onScoreColumnChange(this.value)" class="score-col-select" style="padding: 2px 4px; font-size: 11.5px;">
+          <option value="9">A4 Score (I列)</option>
         </select>
       </div>
 
       <!-- Reference Answer Button -->
-      <button class="btn" id="solutionDrawerBtn" onclick="openSolutionDrawer()" title="查看标准答案与解析">
+      <button class="btn" id="solutionDrawerBtn" onclick="openSolutionDrawer()" title="查看标准答案与解析" style="padding: 4px 8px;">
         <span>📖 标准答案</span>
       </button>
 
-      <!-- Batch AI Button -->
-      <button class="btn btn-purple" onclick="openBatchAiModal()" title="后台异步调用多模态大模型批量预判">
-        <span>🚀 批量预判</span>
+      <!-- 1. 批量预判 (Batch AI Pre-grading) -->
+      <button class="btn btn-purple" id="batchAiBtn" onclick="openBatchAiModal()" title="后台并发多模态预判 (生成错题分析建议，不自动修改成绩或盖章)" style="padding: 4px 8px; font-weight: 600;">
+        <span>⚡ 批量预判</span>
+      </button>
+
+      <!-- 2. 巡航代批 (AutoPilot Cruise & Stamping) -->
+      <button class="btn btn-blue" id="autoPilotBtn" onclick="openAutoPilotModal()" title="AutoPilot 深度校验巡航代批 (3.7复核错题、视觉定位、自动盖章)" style="background: #0284c7; border-color: #38bdf8; color: #fff; padding: 4px 9px; font-weight: 700; box-shadow: 0 0 8px rgba(56, 189, 248, 0.35);">
+        <span>🤖 巡航代批</span>
       </button>
 
       <!-- Sync to Excel -->
-      <button class="btn btn-green" id="syncExcelBtn" onclick="syncToExcel()" title="将成绩安全写入 Excel (Sheet 'Assignment Score')">
+      <button class="btn btn-green" id="syncExcelBtn" onclick="syncToExcel()" title="将成绩安全写入 Excel (Sheet 'Assignment Score')" style="padding: 4px 8px;">
         <span>💾 同步Excel</span>
       </button>
 
+      <!-- One-Click Pack Graded Assignments -->
+      <button class="btn btn-purple" id="oneClickPackHeaderBtn" onclick="openPackModal()" title="一键打包已批改作业 (自动流瘦身 < 100MB，适配 Moodle 直接上传)" style="padding: 4px 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px; box-shadow: 0 0 8px rgba(168, 85, 247, 0.3);">
+        <span>📦 一键打包</span>
+      </button>
+
+      <!-- Archive & Cleanup Residuals Button -->
+      <button class="btn btn-red" id="archiveCleanHeaderBtn" onclick="openArchiveCleanModal()" title="安全归档与磁盘瘦身 (仅保留 grades_data.json 与 <100MB 最终 ZIP，清理数GB原件残留)" style="background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; padding: 4px 8px; font-weight: 600; display: inline-flex; align-items: center; gap: 4px;">
+        <span>🧹 归档瘦身</span>
+      </button>
+
       <!-- Auto Advance Toggle -->
-      <label class="toggle-switch" title="评分后自动切换至下一位学生 (延迟0.25s)" style="font-size: 11.5px;">
+      <label class="toggle-switch" title="评分后自动切换至下一位学生 (延迟0.25s)" style="font-size: 11px; margin-left: 2px;">
         <input type="checkbox" id="autoAdvanceToggle" checked>
         <span>⚡ 自动下一位</span>
       </label>
 
       <!-- ⚙️ 更多管理工具下拉菜单 -->
       <div class="dropdown" id="moreToolsDropdown">
-        <button class="btn" onclick="toggleMoreToolsMenu(event)" title="更多管理工具（缺交赋0、打包归档、计费预估、隐私打码）" style="background: rgba(255,255,255,0.06); padding: 5px 10px;">
+        <button class="btn" onclick="toggleMoreToolsMenu(event)" title="更多管理工具（缺交赋0、打包归档、计费预估、隐私打码）"
+          style="background: rgba(255,255,255,0.06); padding: 4px 7px; font-size: 11.5px;">
           <span>⚙️ 更多 ▾</span>
         </button>
         <div class="dropdown-menu" id="moreToolsMenu">
@@ -1646,6 +1839,9 @@
           </button>
           <button class="dropdown-item" id="packZipBtn" onclick="openPackModal()">
             <span>📦 打包归档 (ZIP瘦身)</span>
+          </button>
+          <button class="dropdown-item" id="archiveCleanDropdownBtn" onclick="openArchiveCleanModal()">
+            <span>🧹 归档备份与磁盘瘦身</span>
           </button>
           <button class="dropdown-item" onclick="openPricingModal()">
             <span>💰 各模型计费预估</span>
@@ -1659,12 +1855,15 @@
   </header>
 
   <!-- Reference Alert Banner (if standard answer is missing) -->
-  <div id="referenceWarningBanner" style="display:none; background: rgba(239, 68, 68, 0.12); border-bottom: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 18px; font-size: 12px; color: #fca5a5; align-items: center; justify-content: space-between; z-index: 40;">
+  <div id="referenceWarningBanner"
+    style="display:none; background: rgba(239, 68, 68, 0.12); border-bottom: 1px solid rgba(239, 68, 68, 0.35); padding: 7px 18px; font-size: 12px; color: #fca5a5; align-items: center; justify-content: space-between; z-index: 40;">
     <div style="display: flex; align-items: center; gap: 8px;">
       <span style="font-size: 15px;">⚠️</span>
-      <span id="referenceWarningText">未检测到本次作业的标准答案 PDF，AI 预评分将以纯数学逻辑自检模式运行。建议将标准答案（如 Assignment2Solution.pdf）放入作业目录！</span>
+      <span id="referenceWarningText">未检测到本次作业的标准答案 PDF，AI 预评分将以纯数学逻辑自检模式运行。建议将标准答案（如
+        Assignment2Solution.pdf）放入作业目录！</span>
     </div>
-    <button onclick="document.getElementById('referenceWarningBanner').style.display='none'" style="background:none; border:none; color:#fca5a5; cursor:pointer; font-size:14px; padding: 2px 6px;">✕</button>
+    <button onclick="document.getElementById('referenceWarningBanner').style.display='none'"
+      style="background:none; border:none; color:#fca5a5; cursor:pointer; font-size:14px; padding: 2px 6px;">✕</button>
   </div>
 
   <!-- Main Body -->
@@ -1686,7 +1885,8 @@
           </div>
 
           <!-- Rotate Control (Server-side rendering, perfectly resized!) -->
-          <button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="rotatePages()" title="旋转 90° (专治横向拍照作业)">
+          <button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="rotatePages()"
+            title="旋转 90° (专治横向拍照作业)">
             <span id="rotateLabel">🔄 旋转 90°</span>
           </button>
 
@@ -1713,16 +1913,22 @@
         <div class="ai-stamp-header">
           <div class="ai-stamp-header-left">
             <span class="ai-stamp-badge">📍 放置批注</span>
-            <span id="aiStampQBadge" class="ai-stamp-q-tag" onclick="jumpToSuggestedPage()" title="点击卷面滑动定位到该建议页面"></span>
-            <span id="aiStampMiniSummary" class="ai-stamp-mini-summary" onclick="toggleStampMiniMode(false)" title="点击展开编辑详细文字与公式"></span>
+            <span id="aiStampQBadge" class="ai-stamp-q-tag" onclick="jumpToSuggestedPage()"
+              title="点击卷面滑动定位到该建议页面"></span>
+            <span id="aiStampMiniSummary" class="ai-stamp-mini-summary" onclick="toggleStampMiniMode(false)"
+              title="点击展开编辑详细文字与公式"></span>
             <span class="ai-stamp-guide-hint">👉 在下方卷面点击对应位置放置</span>
           </div>
           <div class="ai-stamp-header-right">
-            <button class="btn ai-stamp-btn-tool" id="btnAiStampJump" onclick="jumpToSuggestedPage()" title="卷面滑动定位到该题页面">🎯 定位卷面</button>
-            <button class="btn ai-stamp-btn-tool" id="btnToggleStampMode" onclick="toggleStampMiniMode()" title="切换缩略模式与展开编辑模式 (快捷键: E)">
+            <button class="btn ai-stamp-btn-tool" id="btnAiStampJump" onclick="jumpToSuggestedPage()"
+              title="卷面滑动定位到该题页面">🎯 定位卷面</button>
+            <button class="btn ai-stamp-btn-tool" id="btnToggleStampMode" onclick="toggleStampMiniMode()"
+              title="切换缩略模式与展开编辑模式 (快捷键: E)">
               <span id="stampModeIcon">🔼</span> <span id="stampModeText">缩略模式</span>
             </button>
-            <button class="btn ai-stamp-btn-tool" style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;" onclick="cancelAiStamp()" title="取消放置 (Esc)">取消 (Esc)</button>
+            <button class="btn ai-stamp-btn-tool"
+              style="background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.35); color: #fca5a5;"
+              onclick="cancelAiStamp()" title="取消放置 (Esc)">取消 (Esc)</button>
           </div>
         </div>
 
@@ -1732,7 +1938,8 @@
               <span>✏️ 批注内容编辑 (支持 Markdown 与 $...$ LaTeX 公式)</span>
               <span class="ai-stamp-col-hint">修改实时同步右侧</span>
             </div>
-            <textarea id="aiStampText" placeholder="批注内容，支持 $x = 3 - t$ 等 LaTeX 格式与 Markdown" oninput="updateAiStampLivePreview()"></textarea>
+            <textarea id="aiStampText" placeholder="批注内容，支持 $x = 3 - t$ 等 LaTeX 格式与 Markdown"
+              oninput="updateAiStampLivePreview()"></textarea>
           </div>
           <div class="ai-stamp-col">
             <div class="ai-stamp-col-header">
@@ -1764,9 +1971,11 @@
           <div class="sidebar-top-group">
             <span class="sidebar-top-label">面板占比:</span>
             <div class="ratio-btn-group">
-              <button class="ratio-btn active" onclick="setSidebarRatio(0.38)" id="btnRatio33" title="推荐标准面板 (38%)">标准 (38%)</button>
+              <button class="ratio-btn active" onclick="setSidebarRatio(0.38)" id="btnRatio33" title="推荐标准面板 (38%)">标准
+                (38%)</button>
               <button class="ratio-btn" onclick="setSidebarRatio(0.50)" id="btnRatio50" title="对半平分 (50%)">1/2</button>
-              <button class="ratio-btn" onclick="setSidebarRatio(0.666)" id="btnRatio67" title="大面板 (67%)">大 (67%)</button>
+              <button class="ratio-btn" onclick="setSidebarRatio(0.666)" id="btnRatio67" title="大面板 (67%)">大
+                (67%)</button>
             </div>
           </div>
           <div class="sidebar-top-group">
@@ -1785,153 +1994,175 @@
               <span id="stName">加载中...</span>
               <span id="stNo" style="font-size: 16px; color: var(--accent); font-weight: 700;">#1</span>
             </div>
-            <button class="btn" style="padding: 3px 8px; font-size: 11.5px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);" onclick="openStudentListModal()" title="查看全部名单或切换学生 (快捷键: L)">
+            <button class="btn"
+              style="padding: 3px 8px; font-size: 11.5px; background: rgba(56, 189, 248, 0.15); color: #38bdf8; border-color: rgba(56, 189, 248, 0.35);"
+              onclick="openStudentListModal()" title="查看全部名单或切换学生 (快捷键: L)">
               👥 换人/名单 (L)
             </button>
           </div>
-        <div class="student-meta">
-          <div>学号: <span id="stUniNo" style="color: #fff; font-weight: 500;">-</span> • 班级: <span id="stSubclass">-</span></div>
-          <div>邮箱: <span id="stEmail">-</span></div>
+          <div class="student-meta">
+            <div>学号: <span id="stUniNo" style="color: #fff; font-weight: 500;">-</span> • 班级: <span
+                id="stSubclass">-</span></div>
+            <div>邮箱: <span id="stEmail">-</span></div>
+          </div>
+          <div id="stGradeBadgeContainer" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div class="current-grade-badge grade-badge-none" id="stGradeBadge">未评级</div>
+            <button class="btn" id="btnRegrade" style="padding: 4px 10px; font-size: 12px; display: none;"
+              onclick="startRegrade()" title="打开未盖章原件。选好等级后，会用原件重新生成批注 PDF">重新批改此份</button>
+          </div>
+          <div id="stAutoPilotReviewArea"></div>
         </div>
-        <div id="stGradeBadgeContainer" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-          <div class="current-grade-badge grade-badge-none" id="stGradeBadge">未评级</div>
-          <button class="btn" id="btnRegrade" style="padding: 4px 10px; font-size: 12px; display: none;" onclick="startRegrade()" title="打开未盖章原件。选好等级后，会用原件重新生成批注 PDF">重新批改此份</button>
-        </div>
-      </div>
 
-      <div class="grading-section">
-        <!-- Universal Multimodal AI Card -->
-        <div class="ai-card">
-          <div class="ai-card-header" style="flex-wrap: wrap; gap: 8px;">
-            <div class="ai-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
-              <span>🤖 多模态 AI 智能判卷</span>
-              <select id="aiModelSelect" class="form-select-sm" style="background: rgba(30, 41, 59, 0.95); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;" onchange="updateModelPricingHint()">
-                <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (默认 • 极速高能效)</option>
-                <option value="gemini-3.7-flash">Gemini 3.7 Flash (思考级推理)</option>
-                <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨校验级)</option>
-                <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-                <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
-                <option value="gpt-4o-mini">OpenAI GPT-4o-mini (~0.014 HKD)</option>
-                <option value="gpt-4o">OpenAI GPT-4o (旗舰全能)</option>
-                <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet (学术推理标杆)</option>
-                <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku (轻量高性价比)</option>
-                <option value="glm-4v-plus">智谱 GLM-4V-Plus (国内直连)</option>
-                <option value="moonshot-v1-8k-vision-preview">Kimi Vision (国内直连)</option>
-                <option value="deepseek-chat">DeepSeek-V3 (多模态路由)</option>
-              </select>
-              <span id="modelPriceTag" style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估: ~0.005 HKD/份</span>
+        <div class="grading-section">
+          <!-- Universal Multimodal AI Card -->
+          <div class="ai-card">
+            <div class="ai-card-header" style="flex-wrap: wrap; gap: 8px;">
+              <div class="ai-title" style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <span>🤖 多模态 AI 智能判卷</span>
+                <select id="aiModelSelect" class="form-select-sm"
+                  style="background: rgba(30, 41, 59, 0.95); color: #e2e8f0; border: 1px solid rgba(255,255,255,0.18); border-radius: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;"
+                  onchange="updateModelPricingHint()">
+                  <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (默认 • 极速高能效)</option>
+                  <option value="gemini-3.7-flash">Gemini 3.7 Flash (思考级推理)</option>
+                  <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨校验级)</option>
+                  <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+                  <option value="gemini-1.5-pro">Gemini 1.5 Pro</option>
+                  <option value="gpt-4o-mini">OpenAI GPT-4o-mini (~0.014 HKD)</option>
+                  <option value="gpt-4o">OpenAI GPT-4o (旗舰全能)</option>
+                  <option value="claude-3-5-sonnet-20241022">Claude 3.5 Sonnet (学术推理标杆)</option>
+                  <option value="claude-3-5-haiku-20241022">Claude 3.5 Haiku (轻量高性价比)</option>
+                  <option value="glm-4v-plus">智谱 GLM-4V-Plus (国内直连)</option>
+                  <option value="moonshot-v1-8k-vision-preview">Kimi Vision (国内直连)</option>
+                  <option value="deepseek-chat">DeepSeek-V3 (多模态路由)</option>
+                </select>
+                <span id="modelPriceTag"
+                  style="font-size: 11.5px; color: #4ade80; background: rgba(34,197,94,0.15); padding: 2px 7px; border-radius: 4px; border: 1px solid rgba(34,197,94,0.3);">预估:
+                  ~0.005 HKD/份</span>
+              </div>
+              <div style="display: flex; gap: 6px; align-items: center; flex-wrap: wrap;">
+                <button class="btn" style="padding: 5px 9px; font-size: 12px; background: rgba(255,255,255,0.06);"
+                  onclick="clearCurrentAiSuggestion()" title="清除当前学生的AI建议缓存">
+                  <span>🧹 清除缓存</span>
+                </button>
+                <button class="btn btn-purple" id="btnRunAi" style="padding: 5px 11px; font-size: 12px;"
+                  onclick="triggerAiGrading()" title="常规AI快速分析 (快捷键: A)">
+                  <span id="aiBtnText">⚡ AI 分析 (A)</span>
+                </button>
+                <button class="btn" id="btnVerifyFullAi"
+                  style="padding: 5px 11px; font-size: 12px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.32)); border: 1px solid rgba(245, 158, 11, 0.55); color: #fcd34d; font-weight: 600;"
+                  onclick="triggerAdvancedVerification()" title="全局高级AI打分/重审：调用 Gemini 3.7 Flash 思考推理模型全面仲裁整卷 (快捷键: V)">
+                  <span id="aiVerifyBtnText">🎯 高级校验 (V)</span>
+                </button>
+                <button class="btn btn-blue" id="btnArbitrateCurrent"
+                  style="padding: 5px 12px; font-size: 12px; background: #0284c7; border-color: #38bdf8; color: #fff; font-weight: 600;"
+                  onclick="triggerArbitrateCurrent()" title="Gemini 3.7 智能代判：逐题仲裁驳回误判、自动定位并在卷面盖章打分">
+                  <span id="arbitrateBtnText">🤖 3.7代判本份</span>
+                </button>
+              </div>
             </div>
-            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
-              <button class="btn" style="padding: 5px 10px; font-size: 12.5px; background: rgba(255,255,255,0.06);" onclick="clearCurrentAiSuggestion()" title="清除当前学生的AI建议缓存">
-                <span>🧹 清除缓存</span>
-              </button>
-              <button class="btn btn-purple" id="btnRunAi" style="padding: 5px 12px; font-size: 12.5px;" onclick="triggerAiGrading()" title="常规AI快速分析 (快捷键: A)">
-                <span id="aiBtnText">⚡ AI 分析此份 (A)</span>
-              </button>
-              <button class="btn" id="btnVerifyFullAi" style="padding: 5px 12px; font-size: 12.5px; background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(217, 119, 6, 0.32)); border: 1px solid rgba(245, 158, 11, 0.55); color: #fcd34d; font-weight: 600;" onclick="triggerAdvancedVerification()" title="全局高级AI打分/重审：调用 Gemini 3.7 Flash 思考推理模型全面仲裁整卷 (快捷键: V)">
-                <span id="aiVerifyBtnText">🎯 高级校验 (V)</span>
-              </button>
+
+            <!-- AI Result Area -->
+            <div id="aiResultArea">
+              <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
+                点击「AI 分析」将调用选中的多模态大模型智能比对标准答案与学生卷面，并在下方标出错题所在页码。点击题目标签可<b>瞬间直达</b>对应页面！
+              </div>
             </div>
           </div>
 
-          <div id="aiResultArea">
-            <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
-              点击「AI 分析」将调用选中的多模态大模型智能比对标准答案与学生卷面，并在下方标出错题所在页码。点击题目标签可<b>瞬间直达</b>对应页面！
-            </div>
+          <!-- Annotation Tools Bar -->
+          <div class="annotation-tools-bar">
+            <span style="color: var(--text-muted); font-weight: 600;">页面批注工具:</span>
+            <button class="tool-chip active" id="toolError" onclick="setActiveTool('error')">❌ 错题标记</button>
+            <button class="tool-chip" id="toolCorrect" onclick="setActiveTool('correct')">✔️ 正确标记</button>
+            <button class="btn" style="padding: 4px 10px; font-size: 12px; margin-left: auto;"
+              onclick="clearAnnotations()">清空本页标记</button>
+          </div>
+
+          <div class="section-title">
+            <span>手动快捷打分 (按键 1~0 / X)</span>
+            <span style="font-size: 12px; color: var(--accent); font-weight: 600;">单键录入</span>
+          </div>
+
+          <!-- Grade Buttons -->
+          <div class="grade-grid">
+            <button class="grade-btn" data-grade="A+" onclick="selectGrade('A+')">
+              <span class="grade-key">1</span>
+              <span class="grade-label">A+</span>
+              <span class="grade-pts">2.0 分</span>
+            </button>
+            <button class="grade-btn" data-grade="A" onclick="selectGrade('A')">
+              <span class="grade-key">2</span>
+              <span class="grade-label">A</span>
+              <span class="grade-pts">1.8 分</span>
+            </button>
+            <button class="grade-btn" data-grade="A-" onclick="selectGrade('A-')">
+              <span class="grade-key">3</span>
+              <span class="grade-label">A-</span>
+              <span class="grade-pts">1.6 分</span>
+            </button>
+            <button class="grade-btn" data-grade="B+" onclick="selectGrade('B+')">
+              <span class="grade-key">4</span>
+              <span class="grade-label">B+</span>
+              <span class="grade-pts">1.4 分</span>
+            </button>
+            <button class="grade-btn" data-grade="B" onclick="selectGrade('B')">
+              <span class="grade-key">5</span>
+              <span class="grade-label">B</span>
+              <span class="grade-pts">1.2 分</span>
+            </button>
+            <button class="grade-btn" data-grade="B-" onclick="selectGrade('B-')">
+              <span class="grade-key">6</span>
+              <span class="grade-label">B-</span>
+              <span class="grade-pts">1.0 分</span>
+            </button>
+            <button class="grade-btn" data-grade="C+" onclick="selectGrade('C+')">
+              <span class="grade-key">7</span>
+              <span class="grade-label">C+</span>
+              <span class="grade-pts">0.8 分</span>
+            </button>
+            <button class="grade-btn" data-grade="C" onclick="selectGrade('C')">
+              <span class="grade-key">8</span>
+              <span class="grade-label">C</span>
+              <span class="grade-pts">0.6 分</span>
+            </button>
+            <button class="grade-btn" data-grade="C-" onclick="selectGrade('C-')">
+              <span class="grade-key">9</span>
+              <span class="grade-label">C-</span>
+              <span class="grade-pts">0.4 分</span>
+            </button>
+            <button class="grade-btn" data-grade="D+" onclick="selectGrade('D+')">
+              <span class="grade-key">0</span>
+              <span class="grade-label">D+</span>
+              <span class="grade-pts">0.2 分</span>
+            </button>
+            <button class="grade-btn zero-btn" data-grade="0" onclick="selectGrade('0')">
+              <span class="grade-key">X</span>
+              <span class="grade-label">0 分 / 未提交</span>
+              <span class="grade-pts">0.0 分</span>
+            </button>
+          </div>
+
+          <div class="rubric-hint">
+            <strong>💡 评分准则：</strong>多给分原则；错 1 处降 1 级（A+ → A → A- → B+ ...）。打分后自动在 PDF 第 1 页盖章并保存批注副本到学生文件夹。
+          </div>
+
+          <div class="remark-box">
+            <label
+              style="font-size: 13px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">评语
+              / 扣分备注 (回车保存):</label>
+            <input type="text" id="remarkInput" placeholder="如: Q5(b)绘图笔误..." onchange="updateRemark()">
           </div>
         </div>
 
-        <!-- Annotation Tools Bar -->
-        <div class="annotation-tools-bar">
-          <span style="color: var(--text-muted); font-weight: 600;">页面批注工具:</span>
-          <button class="tool-chip active" id="toolError" onclick="setActiveTool('error')">❌ 错题标记</button>
-          <button class="tool-chip" id="toolCorrect" onclick="setActiveTool('correct')">✔️ 正确标记</button>
-          <button class="btn" style="padding: 4px 10px; font-size: 12px; margin-left: auto;" onclick="clearAnnotations()">清空本页标记</button>
-        </div>
-
-        <div class="section-title">
-          <span>手动快捷打分 (按键 1~0 / X)</span>
-          <span style="font-size: 12px; color: var(--accent); font-weight: 600;">单键录入</span>
-        </div>
-
-        <!-- Grade Buttons -->
-        <div class="grade-grid">
-          <button class="grade-btn" data-grade="A+" onclick="selectGrade('A+')">
-            <span class="grade-key">1</span>
-            <span class="grade-label">A+</span>
-            <span class="grade-pts">2.0 分</span>
+        <!-- Navigation Footer -->
+        <div class="nav-footer">
+          <button class="btn" onclick="prevStudent()" title="快捷键: [ 或 ←">
+            <span>◀ 上一位 ([)</span>
           </button>
-          <button class="grade-btn" data-grade="A" onclick="selectGrade('A')">
-            <span class="grade-key">2</span>
-            <span class="grade-label">A</span>
-            <span class="grade-pts">1.8 分</span>
-          </button>
-          <button class="grade-btn" data-grade="A-" onclick="selectGrade('A-')">
-            <span class="grade-key">3</span>
-            <span class="grade-label">A-</span>
-            <span class="grade-pts">1.6 分</span>
-          </button>
-          <button class="grade-btn" data-grade="B+" onclick="selectGrade('B+')">
-            <span class="grade-key">4</span>
-            <span class="grade-label">B+</span>
-            <span class="grade-pts">1.4 分</span>
-          </button>
-          <button class="grade-btn" data-grade="B" onclick="selectGrade('B')">
-            <span class="grade-key">5</span>
-            <span class="grade-label">B</span>
-            <span class="grade-pts">1.2 分</span>
-          </button>
-          <button class="grade-btn" data-grade="B-" onclick="selectGrade('B-')">
-            <span class="grade-key">6</span>
-            <span class="grade-label">B-</span>
-            <span class="grade-pts">1.0 分</span>
-          </button>
-          <button class="grade-btn" data-grade="C+" onclick="selectGrade('C+')">
-            <span class="grade-key">7</span>
-            <span class="grade-label">C+</span>
-            <span class="grade-pts">0.8 分</span>
-          </button>
-          <button class="grade-btn" data-grade="C" onclick="selectGrade('C')">
-            <span class="grade-key">8</span>
-            <span class="grade-label">C</span>
-            <span class="grade-pts">0.6 分</span>
-          </button>
-          <button class="grade-btn" data-grade="C-" onclick="selectGrade('C-')">
-            <span class="grade-key">9</span>
-            <span class="grade-label">C-</span>
-            <span class="grade-pts">0.4 分</span>
-          </button>
-          <button class="grade-btn" data-grade="D+" onclick="selectGrade('D+')">
-            <span class="grade-key">0</span>
-            <span class="grade-label">D+</span>
-            <span class="grade-pts">0.2 分</span>
-          </button>
-          <button class="grade-btn zero-btn" data-grade="0" onclick="selectGrade('0')">
-            <span class="grade-key">X</span>
-            <span class="grade-label">0 分 / 未提交</span>
-            <span class="grade-pts">0.0 分</span>
+          <button class="btn btn-primary" onclick="nextStudent()" title="快捷键: ] 或 →">
+            <span>下一位 (]) ▶</span>
           </button>
         </div>
-
-        <div class="rubric-hint">
-          <strong>💡 评分准则：</strong>多给分原则；错 1 处降 1 级（A+ → A → A- → B+ ...）。打分后自动在 PDF 第 1 页盖章并保存批注副本到学生文件夹。
-        </div>
-
-        <div class="remark-box">
-          <label style="font-size: 13px; font-weight: 600; color: var(--text-muted); display: block; margin-bottom: 6px;">评语 / 扣分备注 (回车保存):</label>
-          <input type="text" id="remarkInput" placeholder="如: Q5(b)绘图笔误..." onchange="updateRemark()">
-        </div>
-      </div>
-
-      <!-- Navigation Footer -->
-      <div class="nav-footer">
-        <button class="btn" onclick="prevStudent()" title="快捷键: [ 或 ←">
-          <span>◀ 上一位 ([)</span>
-        </button>
-        <button class="btn btn-primary" onclick="nextStudent()" title="快捷键: ] 或 →">
-          <span>下一位 (]) ▶</span>
-        </button>
-      </div>
       </div><!-- end sidebar-inner-zoom -->
     </div>
   </main>
@@ -1955,7 +2186,8 @@
       <div class="modal-header">
         <strong style="font-size: 16px;">👥 学生名单与批改进度</strong>
         <div style="display: flex; gap: 8px; align-items: center;">
-          <button class="btn" id="btnAudit" style="padding: 4px 10px; font-size: 12px;" onclick="refreshAudit()" title="按磁盘重新核对每个人有没有分数、有没有批注好的 PDF">重新统计</button>
+          <button class="btn" id="btnAudit" style="padding: 4px 10px; font-size: 12px;" onclick="refreshAudit()"
+            title="按磁盘重新核对每个人有没有分数、有没有批注好的 PDF">重新统计</button>
           <button class="btn" style="padding: 2px 8px;" onclick="closeStudentListModal(null)">✕</button>
         </div>
       </div>
@@ -1970,6 +2202,8 @@
           <option value="all">全部状态</option>
           <option value="pending">待打分</option>
           <option value="graded">已有分数</option>
+          <option value="doubt">⚠️ 巡航存疑留审</option>
+          <option value="autopilot">🤖 巡航代批完成</option>
           <option value="score_only">有分数、无批注PDF</option>
           <option value="stamped">已有批注PDF</option>
           <option value="unsubmitted">未提交</option>
@@ -1980,46 +2214,155 @@
     </div>
   </div>
 
-  <!-- Batch AI Modal -->
+  <!-- 1. 批量预判独立配置弹窗 (Batch AI Modal) -->
   <div class="modal-overlay" id="batchAiModal">
-    <div class="confirm-box" style="width: 520px;">
-      <h3 style="font-size: 18px; margin-bottom: 12px; color: #c084fc;">🚀 启动后台批量 AI 预评分</h3>
-      <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.55;">
-        使用 <b>Gemini 2.5 Flash</b> 极速多模态模型，在后台静默评阅作业，自动记录错题并准确定位至卷面页码。<br>
-        <span style="color: #38bdf8; font-weight: 600;">✨ 完全后台异步运行，绝不阻塞当前界面！您可以随时继续打分、翻页或查看作业。</span>
+    <div class="confirm-box" style="width: 530px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="font-size: 18px; margin: 0; color: #c084fc; display: flex; align-items: center; gap: 8px;">
+          <span>⚡ 批量 AI 预判配置</span>
+        </h3>
+        <button class="btn" style="padding: 2px 7px; font-size: 12px;" onclick="closeBatchAiModal()">✕</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.55;">
+        在后台静默批量评阅学生手写答卷，提取各题正误与扣分点建议。<br>
+        <b style="color: #c084fc;">仅生成预评建议，不自动修改成绩或盖章</b>，为人工审阅与 AutoPilot 巡航提供前置支撑。
       </p>
 
       <!-- Reference Answer & Question Status Banner -->
-      <div id="batchAiRefStatusBox" style="margin-bottom: 15px; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.1);">
+      <div id="batchAiRefStatusBox"
+        style="margin-bottom: 14px; padding: 10px 14px; border-radius: 8px; font-size: 12.5px; line-height: 1.5; background: rgba(30, 41, 59, 0.6); border: 1px solid rgba(255, 255, 255, 0.1);">
         正在检测标准答案与题目卷...
       </div>
-      <div style="margin-bottom: 18px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap;">
-        <label style="font-size: 13px; font-weight: 600;">批改模型:</label>
-        <select id="batchAiModelSelect" style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px; font-size: 12.5px;">
-          <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (极速高能效 · 推荐)</option>
-          <option value="gemini-3.7-flash">Gemini 3.7 Flash (思考级推理 · 极高精度)</option>
-          <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨校验级)</option>
-          <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
-        </select>
 
-        <label style="font-size: 13px; font-weight: 600; margin-left: 8px;">预评数量:</label>
-        <select id="batchAiCountSelect" style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 6px 10px;">
-          <option value="10">接下来 10 位</option>
-          <option value="25" selected>接下来 25 位</option>
-          <option value="50">接下来 50 位</option>
-          <option value="100">接下来 100 位</option>
-          <option value="0">全部待批改学生 (全量)</option>
-        </select>
-        <label style="font-size: 12px; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-left: auto; cursor: pointer;">
-          <input type="checkbox" id="batchAiForceCheck"> 重新覆盖已有AI建议
-        </label>
+      <div
+        style="margin-bottom: 14px; padding: 12px 14px; background: rgba(30, 41, 59, 0.45); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
+          <label style="font-size: 13px; font-weight: 600; color: #e2e8f0;">预判模型:</label>
+          <select id="batchAiModelSelect"
+            style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 10px; font-size: 12.5px;">
+            <option value="gemini-3.5-flash" selected>Gemini 3.5 Flash (极速高能效 · 预判推荐)</option>
+            <option value="gemini-3.7-flash">Gemini 3.7 Flash (深度思考级推理)</option>
+            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨分析级)</option>
+            <option value="gemini-2.5-flash">Gemini 2.5 Flash</option>
+          </select>
+          <label
+            style="font-size: 12px; color: #cbd5e1; display: flex; align-items: center; gap: 5px; margin-left: auto; cursor: pointer;">
+            <input type="checkbox" id="batchAiForceCheck"> 重新覆盖已有预判
+          </label>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+          <strong style="font-size: 13px; color: #cbd5e1;">预判范围:</strong>
+          <label style="font-size: 12.5px;">从第</label>
+          <input type="number" id="batchAiStartInput" placeholder="首位未评" min="1" max="500" style="width: 75px; background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 5px; padding: 4px 6px; font-size: 12px;" title="留空则自动从首位未预评学生开始">
+          <label style="font-size: 12.5px;">份，至第</label>
+          <input type="number" id="batchAiEndInput" placeholder="末位全量" min="1" max="500" style="width: 75px; background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 5px; padding: 4px 6px; font-size: 12px;" title="预评目标截至序号 (默认全部)">
+          <span id="batchAiRangeHint" style="font-size: 12px; color: #c084fc; margin-right: auto;">(默认: 自动匹配未评学生至末位)</span>
+
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11px; color: var(--text-muted);">预设:</span>
+            <select id="batchAiQuickPreset" onchange="applyBatchPreset(this.value)"
+              style="background: var(--bg-primary); color: #cbd5e1; border: 1px solid var(--border-color); border-radius: 4px; padding: 3px 6px; font-size: 11.5px;">
+              <option value="all" selected>至末位全量</option>
+              <option value="+25">接下来 25 份</option>
+              <option value="+50">接下来 50 份</option>
+              <option value="+100">接下来 100 份</option>
+              <option value="235">至 235 (Liu Zuo)</option>
+            </select>
+          </div>
+        </div>
       </div>
-      <div style="display: flex; gap: 10px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
-        <button class="btn btn-red" style="margin-right: auto; padding: 6px 12px; font-size: 12px;" onclick="clearAllAiCache()">🧹 清空全部AI缓存</button>
-        <button class="btn" style="padding: 6px 12px; font-size: 12px; background: rgba(239, 68, 68, 0.15); border-color: #ef4444; color: #fca5a5;" onclick="resetBatchAi()" title="如果后台任务卡住，点击强制复位">🛑 强制复位</button>
-        <button class="btn" style="padding: 6px 12px; font-size: 12px; background: rgba(147, 51, 234, 0.2); border-color: #a855f7; color: #e9d5ff;" onclick="retryFailedBatchAi()" title="仅对之前因网络波动或限频未成功的学生进行断点续评">🔄 重试未成功项</button>
-        <button class="btn" onclick="closeBatchAiModal()">取消</button>
-        <button class="btn btn-purple" id="btnStartBatch" onclick="startBatchAi()">🚀 启动后台批量评分</button>
+
+      <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
+        <button class="btn btn-red" style="margin-right: auto; padding: 5px 10px; font-size: 11.5px;"
+          onclick="clearAllAiCache()">🧹 清空全部预评缓存</button>
+        <button class="btn"
+          style="padding: 5px 10px; font-size: 11.5px; background: rgba(239, 68, 68, 0.15); border-color: #ef4444; color: #fca5a5;"
+          onclick="resetBatchAi()" title="如果后台任务卡住，点击强制复位">🛑 强制复位</button>
+        <button class="btn"
+          style="padding: 5px 10px; font-size: 11.5px; background: rgba(147, 51, 234, 0.2); border-color: #a855f7; color: #e9d5ff;"
+          onclick="retryFailedBatchAi()" title="重试未成功项">🔄 重试未成功项</button>
+        <button class="btn" style="padding: 5px 10px; font-size: 11.5px;" onclick="stopBatchAi()">⏹ 暂停</button>
+        <button class="btn" style="padding: 5px 12px; font-size: 12px;" onclick="closeBatchAiModal()">取消</button>
+        <button class="btn btn-purple" id="btnStartBatch" onclick="startBatchAi()"
+          style="padding: 6px 14px; font-size: 12.5px;">⚡ 启动批量预判</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. AutoPilot 巡航代批独立配置弹窗 (AutoPilot Modal) -->
+  <div class="modal-overlay" id="autoPilotModal">
+    <div class="confirm-box" style="width: 550px;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <h3 style="font-size: 18px; margin: 0; color: #38bdf8; display: flex; align-items: center; gap: 8px;">
+          <span>🤖 AutoPilot 全自动代批巡航</span>
+        </h3>
+        <button class="btn" style="padding: 2px 7px; font-size: 12px;" onclick="closeAutoPilotModal()">✕</button>
+      </div>
+      <p style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 12px; line-height: 1.55;">
+        全自动代批巡航：针对初评扣分点进行高级模型深度数学仲裁（驳回误判），智能视觉定位卷面坐标并在 PDF 盖章赋分。<br>
+        <b style="color: #38bdf8;">遇到存疑作业自动跳过（不盖章、不赋分）</b>并推送 Mac 系统通知，留待人工集中统一 Review。
+      </p>
+
+      <div
+        style="margin-bottom: 14px; padding: 12px 14px; background: rgba(56, 189, 248, 0.06); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 8px;">
+        <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px;">
+          <label style="font-size: 13px; font-weight: 600; color: #e2e8f0;">仲裁/定位模型:</label>
+          <select id="autoPilotModelSelect"
+            style="background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 6px; padding: 5px 10px; font-size: 12.5px;">
+            <option value="gemini-3.7-flash" selected>Gemini 3.7 Flash (错题仲裁+视觉定位专属 · 强烈推荐)</option>
+            <option value="gemini-3.5-flash">Gemini 3.5 Flash (极速版)</option>
+            <option value="gemini-3.1-pro-preview">Gemini 3.1 Pro Preview (严谨精审版)</option>
+          </select>
+        </div>
+
+        <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px;">
+          <strong style="font-size: 13px; color: #cbd5e1;">巡航范围:</strong>
+          <label style="font-size: 12.5px;">从第</label>
+          <input type="number" id="autoPilotStartInput" placeholder="首位未批" min="1" max="500" style="width: 75px; background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 5px; padding: 4px 6px; font-size: 12px;" title="留空则自动从首位未批改学生开始">
+          <label style="font-size: 12.5px;">份，至第</label>
+          <input type="number" id="autoPilotEndInput" placeholder="末位全量" min="1" max="500" style="width: 75px; background: var(--bg-primary); color: #fff; border: 1px solid var(--border-color); border-radius: 5px; padding: 4px 6px; font-size: 12px;" title="巡航目标截至序号 (默认全部)">
+          <span id="autoPilotRangeHint" style="font-size: 12px; color: #7dd3fc; margin-right: auto;">(默认: 自动匹配首位未批至末位)</span>
+
+          <div style="display: flex; align-items: center; gap: 5px;">
+            <span style="font-size: 11px; color: var(--text-muted);">预设:</span>
+            <select id="autoPilotQuickPreset" onchange="applyAutoPilotPreset(this.value)"
+              style="background: var(--bg-primary); color: #cbd5e1; border: 1px solid var(--border-color); border-radius: 4px; padding: 3px 6px; font-size: 11.5px;">
+              <option value="all" selected>至末位全量</option>
+              <option value="+25">当前往后 25 份</option>
+              <option value="+50">当前往后 50 份</option>
+              <option value="+100">当前往后 100 份</option>
+              <option value="235">至 235 (Liu Zuo)</option>
+            </select>
+          </div>
+        </div>
+
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.08);">
+          <label style="font-size: 12px; color: #94a3b8; display: flex; align-items: center; gap: 5px; cursor: pointer;" title="默认不勾选：自动跳过已经有成绩的作业，绝不重复批改">
+            <input type="checkbox" id="autoPilotForceCheck"> 覆盖并重新用高级模型复核已打分作业 <span style="color: #38bdf8;">(默认未勾选：自动跳过已批改)</span>
+          </label>
+          <button class="btn" style="padding: 3px 8px; font-size: 11.5px; background: rgba(239, 68, 68, 0.15); border-color: rgba(239, 68, 68, 0.4); color: #fca5a5;" onclick="promptResetGrades()">
+            🧹 一键重置指定序号以后的成绩/旧章
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-time Doubt Records Box in AutoPilot Modal -->
+      <div id="autoPilotDoubtContainer" style="display: none; margin-bottom: 12px; padding: 10px 12px; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.35); border-radius: 8px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <strong style="color: #fbbf24; font-size: 12.5px;">⚠️ 巡航存疑跳过作业 (<span id="autoPilotDoubtCount">0</span> 份)</strong>
+          <span style="font-size: 11px; color: var(--text-muted);">点击任意学生立即跳转查看</span>
+        </div>
+        <div id="autoPilotDoubtList" style="max-height: 130px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px;"></div>
+      </div>
+
+      <div style="display: flex; gap: 8px; justify-content: flex-end; align-items: center; flex-wrap: wrap;">
+        <button class="btn" style="padding: 5px 10px; font-size: 11.5px;" onclick="stopAutoPilotUI()">⏹ 暂停巡航</button>
+        <button class="btn" style="padding: 5px 12px; font-size: 12px;" onclick="closeAutoPilotModal()">取消</button>
+        <button class="btn btn-blue" id="btnStartAutoPilot" onclick="startAutoPilotUI()"
+          style="padding: 6px 16px; font-size: 12.5px; background: #0284c7; border-color: #38bdf8; color: #fff;">
+          🤖 启动 AutoPilot 巡航代批
+        </button>
       </div>
     </div>
   </div>
@@ -2032,12 +2375,14 @@
         <button class="btn" style="padding: 4px 8px;" onclick="closePricingModal()">✕</button>
       </div>
       <div style="padding: 16px 20px; font-size: 13px; color: var(--text-muted); line-height: 1.6;">
-        <div style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+        <div
+          style="background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
           <b>📐 测算基准（本轮作业）：</b>题卷约 2 页 + 标准答案约 3 页 + 学生手写约 4 页 = <b>单次评估约 9 张高清卷面图像</b>。<br>
           汇率基准：1 USD ≈ 7.82 HKD ≈ 7.25 RMB。
         </div>
 
-        <table style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; margin-bottom: 16px;">
+        <table
+          style="width: 100%; border-collapse: collapse; font-size: 12.5px; text-align: left; margin-bottom: 16px;">
           <thead>
             <tr style="border-bottom: 2px solid var(--border-color); color: var(--text-main);">
               <th style="padding: 8px;">模型名称</th>
@@ -2117,7 +2462,8 @@
         </table>
 
         <div style="font-size: 12px; color: #64748b; line-height: 1.5;">
-          💡 <b>选型建议：</b>如果您追求零配置且人在香港/海外，<b>Gemini 2.5 Flash</b> 速度极快（~1 HKD/份）；如果追求极致预算控制，推荐 <b>GPT-4o mini</b>；如果您在中国大陆网络环境且无需配置代理，首选 <b>智谱 GLM-4V</b> 或 <b>Kimi</b>。
+          💡 <b>选型建议：</b>如果您追求零配置且人在香港/海外，<b>Gemini 2.5 Flash</b> 速度极快（~1 HKD/份）；如果追求极致预算控制，推荐 <b>GPT-4o
+            mini</b>；如果您在中国大陆网络环境且无需配置代理，首选 <b>智谱 GLM-4V</b> 或 <b>Kimi</b>。
         </div>
       </div>
       <div class="modal-footer">
@@ -2145,46 +2491,138 @@
     <div class="modal-box" style="max-width: 580px;" onclick="event.stopPropagation()">
       <div class="modal-header">
         <h2 style="font-size: 17px; font-weight: 700; color: #c084fc; display: flex; align-items: center; gap: 8px;">
-          <span>📦</span> 批改作业清理与 LMS 归档打包
+          <span>📦</span> 批改作业一键打包与 LMS 归档 (<100MB)
         </h2>
         <button class="icon-btn" onclick="closePackModal()">✕</button>
       </div>
       <div class="modal-body" style="padding: 20px;">
-        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px; line-height: 1.6;">
-          自动清理每个学生文件夹中的未批改原件，仅保留盖章后的批改文件，并压缩为 Moodle / Canvas 反馈 ZIP 归档包。
+        <!-- Status card -->
+        <div style="background: rgba(168, 85, 247, 0.08); border: 1px solid rgba(168, 85, 247, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <span style="color: #e9d5ff; font-weight: 600;">📊 作业批改进度与可打包状态</span>
+            <span id="packStatusBadge" style="background: rgba(52, 211, 153, 0.2); color: #34d399; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight: 600;">已就绪</span>
+          </div>
+          <div style="color: var(--text-muted); font-size: 12px; line-height: 1.6;">
+            已批改且有提交件: <b id="packGradedSubCount" style="color: #38bdf8; font-size: 14px;">--</b> 份 | 
+            总评分进度: <span id="packProgressText" style="color: #a7f3d0; font-weight: 600;">-- / --</span>
+          </div>
+        </div>
+
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.6;">
+          采用高保真动态流压缩算法，将已批改并盖章的作业自动打包，确保单个 ZIP 文件严格在 100MB 以内，可直接在 Moodle 上传反馈。
         </p>
 
-        <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
-          <label style="display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 8px; cursor: pointer;">
-            <input type="radio" name="packMode" value="under_100m" checked style="margin-top: 3px;">
+        <div style="margin-bottom: 14px;">
+          <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: #f1f5f9; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 9px 12px; border-radius: 6px;">
+            <input type="checkbox" id="packOnlyGradedToggle" checked style="accent-color: #a855f7; width: 16px; height: 16px;">
+            <span><strong>仅打包已批改的作业</strong>（自动跳过未批改及缺交，推荐）</span>
+          </label>
+        </div>
+
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+          <label
+            style="display: flex; align-items: flex-start; gap: 10px; background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.3); padding: 12px; border-radius: 8px; cursor: pointer;">
+            <input type="radio" name="packMode" value="under_100m" checked style="margin-top: 3px; accent-color: #38bdf8;">
             <div>
-              <div style="font-weight: 600; color: #38bdf8; font-size: 14px;">🎯 适配 Moodle 限制版 (单文件 &lt; 100MB) [推荐]</div>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">对所有学生作业进行智能流瘦身，确保 ZIP 严格在 100MB 以内，可一次性直接上传。</div>
+              <div style="font-weight: 600; color: #38bdf8; font-size: 14px;">🎯 适配 Moodle 限制版 (单文件 &lt; 100MB) [推荐]
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">对所有已批改作业进行流式无损优化，确保 ZIP 严格在 100MB 以内（实测 ~56MB），可一次性直接上传。</div>
             </div>
           </label>
 
-          <label style="display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 8px; cursor: pointer;">
-            <input type="radio" name="packMode" value="split_2" style="margin-top: 3px;">
+          <label
+            style="display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 8px; cursor: pointer;">
+            <input type="radio" name="packMode" value="split_2" style="margin-top: 3px; accent-color: #a855f7;">
             <div>
-              <div style="font-weight: 600; color: #a855f7; font-size: 14px;">✂️ 高清双卷分包版 (Part 1 + Part 2，每卷 &lt; 50MB)</div>
+              <div style="font-weight: 600; color: #a855f7; font-size: 14px;">✂️ 高清双卷分包版 (Part 1 + Part 2，每卷 &lt; 50MB)
+              </div>
               <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">自动平分为两个小于 50MB 的归档包，画质更高，在 Moodle 分两次上传即可。</div>
             </div>
           </label>
 
-          <label style="display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 8px; cursor: pointer;">
-            <input type="radio" name="packMode" value="standard" style="margin-top: 3px;">
+          <label
+            style="display: flex; align-items: flex-start; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 12px; border-radius: 8px; cursor: pointer;">
+            <input type="radio" name="packMode" value="standard" style="margin-top: 3px; accent-color: #10b981;">
             <div>
-              <div style="font-weight: 600; color: #10b981; font-size: 14px;">🌟 原生高清版 (单文件完整高保真)</div>
-              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">保留较高分辨率与原始流（约 300~900MB），适合离线存档或无上传体积限制的场景。</div>
+              <div style="font-weight: 600; color: #10b981; font-size: 14px;">🌟 原生未瘦身版 (单文件高保真完整原图)</div>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">保留较高分辨率与原始未重采样流，适合本地硬盘完整存档。</div>
             </div>
           </label>
         </div>
 
-        <div id="packResultBox" style="display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 12px; border-radius: 8px; font-size: 13px; color: #34d399; margin-bottom: 15px;"></div>
+        <div id="packResultBox"
+          style="display: none; background: rgba(16, 185, 129, 0.1); border: 1px solid rgba(16, 185, 129, 0.3); padding: 12px; border-radius: 8px; font-size: 13px; color: #34d399; margin-bottom: 15px;">
+        </div>
       </div>
-      <div class="modal-footer" style="display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08);">
+      <div class="modal-footer"
+        style="display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08);">
         <button class="btn" onclick="closePackModal()">取消</button>
-        <button class="btn btn-purple" id="startPackBtn" onclick="executePackGraded()">🚀 开始清理并打包</button>
+        <button class="btn btn-purple" id="startPackBtn" onclick="executePackGraded()">🚀 开始一键打包已改作业 (&lt;100MB)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Archive & Cleanup Residuals Modal -->
+  <div class="modal-overlay" id="archiveCleanModal" onclick="closeArchiveCleanModal(event)">
+    <div class="modal-box" style="max-width: 600px;" onclick="event.stopPropagation()">
+      <div class="modal-header">
+        <h2 style="font-size: 17px; font-weight: 700; color: #f87171; display: flex; align-items: center; gap: 8px;">
+          <span>🧹</span> 归档备份与磁盘瘦身清理
+        </h2>
+        <button class="icon-btn" onclick="closeArchiveCleanModal()">✕</button>
+      </div>
+      <div class="modal-body" style="padding: 20px;">
+        <!-- Safe asset preservation card -->
+        <div style="background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.25); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px; font-size: 13px;">
+          <div style="font-weight: 700; color: #4ade80; margin-bottom: 6px; display: flex; align-items: center; gap: 6px;">
+            <span>🛡️ 永久安全备份资产（绝对保留）</span>
+          </div>
+          <ul style="margin: 0; padding-left: 18px; color: #cbd5e1; font-size: 12px; line-height: 1.7;">
+            <li><b>grades_data.json</b>：各作业 AI 评语、纠错记录与详细成绩数据（已备份至 outputs/）</li>
+            <li><b>最终 output ZIP (&lt; 100MB)</b>：各作业已盖章的完整批改归档包（可直接上传 Moodle）</li>
+            <li><b>标准答案与题目 PDF、Excel 成绩表</b>：全流程关键参考文件</li>
+          </ul>
+        </div>
+
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 14px; line-height: 1.6;">
+          本功能将清理作业目录中数十 GB 的庞大未批改原始件与冗余分包缓存，仅保留唯一已批改件与上述轻量备份核心，预计可立即释放 <b>6.0+ GB</b> 磁盘空间。
+        </p>
+
+        <!-- Options -->
+        <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;">
+          <label style="display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 10px 12px; border-radius: 6px; cursor: pointer;">
+            <input type="checkbox" id="cleanDeleteOriginalsToggle" checked style="accent-color: #ef4444; width: 16px; height: 16px;">
+            <div>
+              <div style="font-weight: 600; font-size: 13px; color: #f1f5f9;">清理已批改文件夹内的未批改原件</div>
+              <div style="font-size: 11.5px; color: var(--text-muted);">仅保留带红章与评语的 graded_*.pdf，删除学生重复提交的大体积原始件（释放 ~2.5 GB）。</div>
+            </div>
+          </label>
+
+          <label style="display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 10px 12px; border-radius: 6px; cursor: pointer;">
+            <input type="checkbox" id="cleanUngradedFoldersToggle" checked style="accent-color: #ef4444; width: 16px; height: 16px;">
+            <div>
+              <div style="font-weight: 600; font-size: 13px; color: #f1f5f9;">清理未批改学生文件夹（学号 &gt; 235 非本人负责范围）</div>
+              <div style="font-size: 11.5px; color: var(--text-muted);">清除 Moodle 批量导出时附带的其他班级/未分配学生的原始大文件（释放 ~3.5 GB）。</div>
+            </div>
+          </label>
+
+          <label style="display: flex; align-items: center; gap: 10px; background: rgba(255,255,255,0.03); border: 1px solid rgba(255,255,255,0.08); padding: 10px 12px; border-radius: 6px; cursor: pointer;">
+            <input type="checkbox" id="cleanAllAssignmentsToggle" checked style="accent-color: #ef4444; width: 16px; height: 16px;">
+            <div>
+              <div style="font-weight: 600; font-size: 13px; color: #f1f5f9;">一键联动清理 Assignment 1、2、3 所有历史残留</div>
+              <div style="font-size: 11.5px; color: var(--text-muted);">同时对作业 1、作业 2、作业 3 统一归档并深度瘦身。</div>
+            </div>
+          </label>
+        </div>
+
+        <div id="archiveCleanResultBox"
+          style="display: none; background: rgba(34, 197, 94, 0.1); border: 1px solid rgba(34, 197, 94, 0.3); padding: 12px; border-radius: 8px; font-size: 13px; color: #4ade80; margin-bottom: 15px;">
+        </div>
+      </div>
+      <div class="modal-footer"
+        style="display: flex; justify-content: flex-end; gap: 10px; padding: 12px 20px; border-top: 1px solid rgba(255,255,255,0.08);">
+        <button class="btn" onclick="closeArchiveCleanModal()">取消</button>
+        <button class="btn btn-red" id="startArchiveCleanBtn" onclick="executeArchiveCleanup()">🧹 开始归档并瘦身清理</button>
       </div>
     </div>
   </div>
@@ -2294,7 +2732,7 @@
       bar.classList.toggle('is-mini', shouldMini);
       try {
         localStorage.setItem('aiStampMiniMode', shouldMini ? '1' : '0');
-      } catch (e) {}
+      } catch (e) { }
 
       const icon = document.getElementById('stampModeIcon');
       const text = document.getElementById('stampModeText');
@@ -2320,6 +2758,7 @@
 
     function studentHasPdf(s) {
       if (!s) return false;
+      if (s.is_archived || s.is_locked || s.has_graded_pdf) return true;
       if (typeof s.has_graded_pdf === 'boolean') return s.has_graded_pdf;
       return !!s.stamped;
     }
@@ -2331,7 +2770,14 @@
       if (!badge || !s) return;
       if (studentHasScore(s)) {
         badge.className = 'current-grade-badge grade-badge-active';
-        const pdfNote = !s.has_submission ? '' : (studentHasPdf(s) ? ' • 已有批注PDF' : ' • 还没有批注PDF');
+        let pdfNote = '';
+        if (s.is_locked || s.is_archived) {
+          pdfNote = ' • 🔒 批改终稿已归档锁定';
+        } else if (!s.has_submission) {
+          pdfNote = ' • 未交(0分)';
+        } else {
+          pdfNote = studentHasPdf(s) ? ' • 已有批注PDF' : ' • 还没有批注PDF';
+        }
         badge.innerText = `已打分: ${s.grade} (${s.score}分)${pdfNote}`;
       } else {
         badge.className = 'current-grade-badge grade-badge-none';
@@ -2556,7 +3002,7 @@
       try {
         const res = await fetch('/api/config');
         serverConfig = await res.json();
-        
+
         const solBtn = document.getElementById('solutionDrawerBtn');
         const warnBanner = document.getElementById('referenceWarningBanner');
         const warnText = document.getElementById('referenceWarningText');
@@ -2682,6 +3128,7 @@
 
       // Render AI Suggestion card if already available
       renderAiCard(s.ai_suggestion);
+      renderAutoPilotReview(s);
 
       // Render PDF pages
       await reloadCurrentPages();
@@ -2710,7 +3157,7 @@
       try {
         const detailRes = await fetch(`/api/students/${s.id}`);
         const detail = await detailRes.json();
-        
+
         // Sync fresh fields from backend store into current student object
         if (detail) {
           if (detail.ai_suggestion && (!s.ai_suggestion || JSON.stringify(s.ai_suggestion) !== JSON.stringify(detail.ai_suggestion))) {
@@ -2727,6 +3174,10 @@
           }
           if (typeof detail.stamped === 'boolean') {
             s.stamped = detail.stamped;
+          }
+          if (detail.autopilot_review !== undefined && JSON.stringify(s.autopilot_review) !== JSON.stringify(detail.autopilot_review)) {
+            s.autopilot_review = detail.autopilot_review;
+            renderAutoPilotReview(s);
           }
         }
 
@@ -3065,6 +3516,81 @@
       });
     }
 
+    function renderAutoPilotReview(s) {
+      const area = document.getElementById('stAutoPilotReviewArea');
+      if (!area) return;
+      const review = s ? s.autopilot_review : null;
+      if (!review) {
+        area.innerHTML = '';
+        return;
+      }
+
+      if (review.status === 'DOUBT_SKIPPED') {
+        const reasons = (review.reasons && review.reasons.length) ? review.reasons : [review.reason_summary || '模型检测到存疑或低置信度，已保护跳过'];
+        const sugGrade = review.suggested_grade || (s.ai_suggestion && s.ai_suggestion.suggested_grade) || '待定';
+        area.innerHTML = `
+          <div style="margin-top: 10px; padding: 10px 12px; background: rgba(245, 158, 11, 0.12); border: 1.5px solid rgba(245, 158, 11, 0.5); border-radius: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+              <div style="display: flex; align-items: center; gap: 6px; font-weight: 700; color: #fbbf24; font-size: 13px;">
+                <span>⚠️ AutoPilot 巡航存疑跳过留审</span>
+              </div>
+              <span style="font-size: 11.5px; color: #fef08a; background: rgba(245, 158, 11, 0.25); padding: 2px 7px; border-radius: 4px; font-weight: 600;">
+                初评建议: ${sugGrade} (未赋分)
+              </span>
+            </div>
+            <div style="font-size: 12px; color: #cbd5e1; margin-bottom: 6px;">
+              <strong style="color: #fde047;">🔍 为什么存疑跳过（不确定原因）:</strong>
+              <ul style="margin: 4px 0 0 16px; padding: 0; color: #fef08a; line-height: 1.55;">
+                ${reasons.map(r => `<li>${r}</li>`).join('')}
+              </ul>
+            </div>
+            <div style="display: flex; gap: 6px; align-items: center; justify-content: flex-end; margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(245, 158, 11, 0.3);">
+              <button class="btn btn-blue" style="padding: 3px 8px; font-size: 11.5px; background: #0284c7; border-color: #38bdf8; color: #fff;" onclick="triggerArbitrateCurrent()">
+                🤖 重新用 3.7 强制仲裁代判
+              </button>
+              ${sugGrade && sugGrade !== '待定' ? `
+              <button class="btn btn-green" style="padding: 3px 8px; font-size: 11.5px;" onclick="applyAiSuggestion('${sugGrade}', '${(s.ai_suggestion && s.ai_suggestion.remark ? s.ai_suggestion.remark.replace(/'/g, "\\'") : '')}')">
+                ✅ 采纳推荐等级 (${sugGrade}) 并盖章
+              </button>` : ''}
+            </div>
+          </div>
+        `;
+      } else if (review.status === 'ACCEPTED') {
+        const verified = review.verified_errors || [];
+        const rejected = review.rejected_errors || [];
+        let rejHtml = '';
+        if (rejected.length > 0) {
+          rejHtml = `
+            <div style="margin-top: 4px; padding: 4px 8px; background: rgba(34, 197, 94, 0.15); border: 1px solid rgba(34, 197, 94, 0.35); border-radius: 5px; color: #86efac; font-size: 11.5px;">
+              🛡️ <b>Gemini 3.7 权威驳回误判 (${rejected.length} 处):</b>
+              ${rejected.map(rj => `<div>• <b>${rj.q}</b>: ${rj.reason || '学生推导等价正确'}</div>`).join('')}
+            </div>
+          `;
+        }
+        area.innerHTML = `
+          <div style="margin-top: 10px; padding: 10px 12px; background: rgba(2, 132, 199, 0.10); border: 1.5px solid rgba(56, 189, 248, 0.45); border-radius: 8px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px;">
+              <div style="display: flex; align-items: center; gap: 6px; font-weight: 700; color: #38bdf8; font-size: 13px;">
+                <span>🤖 AutoPilot 巡航代批审查完成</span>
+              </div>
+              <span style="font-size: 11.5px; color: #7dd3fc; background: rgba(56, 189, 248, 0.2); padding: 2px 7px; border-radius: 4px; font-weight: 600;">
+                最终定级: ${review.grade || s.grade} · 已盖章
+              </span>
+            </div>
+            <div style="font-size: 12px; color: #cbd5e1; line-height: 1.5;">
+              <div>• <b>审查结果:</b> 确认扣分项 <b>${verified.length}</b> 处，驳回初评误判 <b>${rejected.length}</b> 处。</div>
+              ${rejHtml}
+              <div style="font-size: 11px; color: #94a3b8; margin-top: 4px;">
+                评语: ${review.remark || s.remark || '无'} · 审查时间: ${review.time || '-'}
+              </div>
+            </div>
+          </div>
+        `;
+      } else {
+        area.innerHTML = '';
+      }
+    }
+
     function renderAiCard(suggestion) {
       const area = document.getElementById('aiResultArea');
       if (!suggestion) {
@@ -3087,7 +3613,7 @@
           let sym = '✓';
           if (q.status === 'PARTIAL') { cls = 'ai-q-partial'; sym = '⚠'; }
           else if (q.status === 'INCORRECT' || q.status === 'MISSING') { cls = 'ai-q-incorrect'; sym = '✗'; }
-          
+
           const startP = q.page || 1;
           const endP = q.page_end || startP;
           const targetPage = q.graph_page || startP;
@@ -3138,11 +3664,16 @@
           errHtml += `
             <div class="ai-error-card">
               <div class="ai-error-top">
-                <span class="ai-error-tag" data-target-page="${errPage}" data-q="${label}" title="点击跳转至第 ${errPage} 页">
-                  📍 ${label} (第 ${errPage} 页)
-                </span>
+                <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                  <span class="ai-error-tag" data-target-page="${errPage}" data-q="${label}" title="点击跳转至第 ${errPage} 页">
+                    📍 ${label} (第 ${errPage} 页)
+                  </span>
+                  <span style="font-size: 11px; color: #c084fc; background: rgba(168, 85, 247, 0.15); border: 1px solid rgba(168, 85, 247, 0.35); padding: 1px 6px; border-radius: 4px;">
+                    ⚡ 3.5 初评预判
+                  </span>
+                </div>
                 <span class="ai-badge" style="background: rgba(239, 68, 68, 0.2); color: #f87171; border-color: rgba(239,68,68,0.4);">
-                  扣 ${deduction} 档
+                  初评扣 ${deduction} 档
                 </span>
               </div>
               <div class="ai-error-zh">
@@ -3158,7 +3689,7 @@
                   ✏️ 编辑并放到卷面
                 </button>
                 <button class="btn-verify-single" id="btnVerifyErr_${idx}" onclick="verifySingleError(${idx})" style="padding: 4px 10px; font-size: 11.5px; border-radius: 6px; background: rgba(56, 189, 248, 0.15); border: 1px solid rgba(56, 189, 248, 0.4); color: #38bdf8; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;" title="将此题的标准答案、学生解答与此项错误理由提交给高级 AI (Gemini 3.7 Flash) 进行深度数学仲裁">
-                  <span>🔍 高级AI校验此题</span>
+                  <span>🔬 让 3.7 深度仲裁此题</span>
                 </button>
               </div>
               <div id="arbitrationResult_${idx}" class="arbitration-box" style="display: none; margin-top: 10px; padding: 10px 12px; border-radius: 8px; font-size: 12.5px; line-height: 1.5;"></div>
@@ -3189,6 +3720,16 @@
             </div>
           </div>
           ${qHtml}
+          ${suggestion.error_list && suggestion.error_list.length > 0 ? `
+            <div style="margin: 8px 0; display: flex; align-items: center; justify-content: space-between; background: rgba(168, 85, 247, 0.08); border: 1px dashed rgba(168, 85, 247, 0.35); border-radius: 6px; padding: 6px 10px;">
+              <span style="font-size: 12px; color: #d8b4fe; font-weight: 600;">
+                ⚡ 3.5 初评预判: 发现 ${suggestion.error_list.length} 处扣分建议
+              </span>
+              <button class="btn" style="padding: 2px 8px; font-size: 11px; background: rgba(56, 189, 248, 0.2); color: #38bdf8; border: none; cursor: pointer;" onclick="document.querySelector('.ai-error-list-section')?.scrollIntoView({behavior: 'smooth'})">
+                向下查看并让 3.7 仲裁 ▾
+              </button>
+            </div>
+          ` : ''}
           ${errHtml}
           <div class="ai-summary-text ai-rich-text">${renderRichMathAndMarkdown(suggestion.summary || '')}</div>
           <button class="ai-btn-apply" onclick="applyAiSuggestion('${suggestion.suggested_grade}', '${suggestion.remark ? suggestion.remark.replace(/'/g, "\\'") : ''}')">
@@ -3256,7 +3797,7 @@
       let preferMini = false;
       try {
         preferMini = localStorage.getItem('aiStampMiniMode') === '1';
-      } catch (e) {}
+      } catch (e) { }
       toggleStampMiniMode(preferMini);
 
       bar.hidden = false;
@@ -3333,7 +3874,7 @@
       const val = select ? select.value : 'gemini-2.5-flash';
       const tag = document.getElementById('modelPriceTag');
       if (!tag) return;
-      
+
       const hints = {
         'gemini-3.5-flash': '预估: ~0.005 HKD/份 (极速)',
         'gemini-3.7-flash': '预估: ~0.009 HKD/份 (深度推理)',
@@ -3436,6 +3977,109 @@
           verifyBtnText.innerText = '🎯 高级校验 (V)';
         }
         if (verifyBtn) verifyBtn.disabled = false;
+      }
+    }
+
+    async function triggerAutoArbitrateCurrentStudent() {
+      const s = students[currentIndex];
+      if (!s) return;
+      if (!s.has_submission) {
+        showToast('该学生无提交文件，无法进行代判', true);
+        return;
+      }
+      if (aiLoading) {
+        showToast('已有 AI 分析任务在进行中...', true);
+        return;
+      }
+
+      aiLoading = true;
+      const arbBtnText = document.getElementById('autoArbitrateBtnText');
+      if (arbBtnText) {
+        arbBtnText.innerHTML = '<span class="spinner"></span> 3.7 仲裁代判中...';
+      }
+      const arbBtn = document.getElementById('btnAutoArbitrateOne');
+      if (arbBtn) arbBtn.disabled = true;
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/auto-arbitrate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'gemini-3.7-flash' })
+        });
+
+        if (res.status === 404) {
+          // Client-side pipeline fallback: arbitrate errors one by one using active verify-error endpoints
+          if (!s.ai_suggestion || !s.ai_suggestion.error_list || s.ai_suggestion.error_list.length === 0) {
+            await applyAiSuggestion('A+', 'All solutions mathematically correct.');
+            return;
+          }
+          let rejCount = 0;
+          let confCount = 0;
+          const totalErrs = s.ai_suggestion.error_list.length;
+          for (let i = totalErrs - 1; i >= 0; i--) {
+            const errItem = s.ai_suggestion.error_list[i];
+            if (arbBtnText) arbBtnText.innerHTML = `<span class="spinner"></span> 3.7 仲裁第 ${i + 1}/${totalErrs} 题...`;
+            const vRes = await fetch(`/api/students/${s.id}/verify-error`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ error_index: i, error_item: errItem, model: 'gemini-3.7-flash' })
+            });
+            const vData = await vRes.json();
+            if (vData.success && vData.verdict) {
+              if (vData.verdict.status === 'REJECTED') {
+                rejCount++;
+                const aRes = await fetch(`/api/students/${s.id}/apply-verification`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({ error_index: i, action: 'reject' })
+                });
+                const aData = await aRes.json();
+                if (aData.success) s.ai_suggestion = aData.suggestion;
+              } else {
+                confCount++;
+                if (vData.verdict.status === 'MODIFIED') {
+                  const aRes = await fetch(`/api/students/${s.id}/apply-verification`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ error_index: i, action: 'modify', verdict: vData.verdict })
+                  });
+                  const aData = await aRes.json();
+                  if (aData.success) s.ai_suggestion = aData.suggestion;
+                }
+              }
+            }
+          }
+          await applyAiSuggestion(s.ai_suggestion.suggested_grade, s.ai_suggestion.remark || '');
+          const rejMsg = rejCount > 0 ? `🛡️ 驳回初判误判 ${rejCount} 处！` : '';
+          showToast(`🤖 [Gemini 3.7 逐题仲裁完成] ${rejMsg}确认错题 ${confCount} 处 → 授予 ${s.ai_suggestion.suggested_grade} 并已盖章！`);
+          return;
+        }
+
+        const data = await res.json();
+        if (data.success) {
+          s.grade = data.grade;
+          s.score = data.score;
+          s.remark = data.remark;
+          s.stamped = true;
+          s.has_score = true;
+          s.has_graded_pdf = true;
+
+          await loadStudent(currentIndex);
+          updateProgressUI();
+
+          const rejMsg = data.rejected_errors_count > 0 ? `🛡️ 驳回初判误判 ${data.rejected_errors_count} 处！` : '';
+          showToast(`🤖 [Gemini 3.7 代判完成] ${rejMsg}确认错题 ${data.verified_errors_count} 处 → 授予 ${data.grade} (${data.score}分) 并已自动盖章！`);
+        } else {
+          showToast(`代判失败: ${data.detail || '未知错误'}`, true);
+        }
+      } catch (e) {
+        showToast(`代判出错: ${e.message}`, true);
+      } finally {
+        aiLoading = false;
+        if (arbBtnText) {
+          arbBtnText.innerText = '🤖 3.7代判本份';
+        }
+        if (arbBtn) arbBtn.disabled = false;
       }
     }
 
@@ -3586,7 +4230,7 @@
       const box = document.getElementById(`arbitrationResult_${idx}`);
       let verdict = null;
       if (box && box.dataset.verdict) {
-        try { verdict = JSON.parse(box.dataset.verdict); } catch (e) {}
+        try { verdict = JSON.parse(box.dataset.verdict); } catch (e) { }
       }
 
       try {
@@ -3622,7 +4266,7 @@
           s.ai_suggestion = null;
           document.getElementById('aiResultArea').innerHTML = `
             <div style="font-size: 13.5px; color: var(--text-muted); line-height: 1.6;">
-              已清除AI缓存。点击上方「⚡ AI 分析此份」将调用 <b>Gemini 2.5 Flash</b> 重新评估。
+              已清除AI缓存。点击上方「⚡ AI 分析此份」将重新调用多模态大模型进行评估。
             </div>`;
           showToast('已清除该学生的AI建议缓存！');
         }
@@ -3663,9 +4307,9 @@
         const res = await fetch(`/api/students/${s.id}/grade`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            grade: grade, 
-            remark: remark, 
+          body: JSON.stringify({
+            grade: grade,
+            remark: remark,
             auto_stamp: true,
             annotations: currentAnnotations
           })
@@ -3848,6 +4492,14 @@
     // Pack & Export Modal
     function openPackModal() {
       document.getElementById('packResultBox').style.display = 'none';
+      if (typeof students !== 'undefined' && students && students.length) {
+        const gradedSub = students.filter(s => (s.has_score || (s.grade !== null && s.grade !== undefined && s.grade !== '')) && s.has_submission).length;
+        const totalGraded = students.filter(s => (s.has_score || (s.grade !== null && s.grade !== undefined && s.grade !== ''))).length;
+        const elGraded = document.getElementById('packGradedSubCount');
+        const elProg = document.getElementById('packProgressText');
+        if (elGraded) elGraded.innerText = gradedSub;
+        if (elProg) elProg.innerText = `${totalGraded} / ${students.length}`;
+      }
       document.getElementById('packZipModal').classList.add('active');
     }
     function closePackModal(e) {
@@ -3856,20 +4508,25 @@
     }
     async function executePackGraded() {
       const mode = document.querySelector('input[name="packMode"]:checked').value;
+      const onlyGradedEl = document.getElementById('packOnlyGradedToggle');
+      const onlyGraded = onlyGradedEl ? onlyGradedEl.checked : true;
       const btn = document.getElementById('startPackBtn');
       const resBox = document.getElementById('packResultBox');
 
       btn.disabled = true;
-      btn.innerText = '⏳ 正在清理与压缩...';
+      btn.innerText = '⏳ 正在智能流瘦身与打包 (约需30~50秒)...';
       resBox.style.display = 'none';
 
-      let body = {};
+      let body = {
+        only_graded: onlyGraded
+      };
       if (mode === 'under_100m') {
-        body = { under_100m: true };
+        body.under_100m = true;
       } else if (mode === 'split_2') {
-        body = { split: 2 };
+        body.split = 2;
+        body.under_100m = false;
       } else {
-        body = {};
+        body.under_100m = false;
       }
 
       try {
@@ -3883,17 +4540,18 @@
           const files = data.zip_files || [];
           let fileListHtml = files.map(f => {
             const mb = (f.size / (1024 * 1024)).toFixed(2);
-            return `<li>📁 <b>${f.name}</b> (${mb} MB)</li>`;
+            const dlBtn = f.download_url ? `<a href="${f.download_url}" class="btn btn-green" download style="display:inline-flex; align-items:center; gap:4px; text-decoration:none; padding:4px 10px; font-size:12px; font-weight:600; border-radius:4px; margin-left:10px;">⬇️ 立即下载 (${mb} MB)</a>` : '';
+            return `<li style="margin: 8px 0; display:flex; align-items:center; justify-content:space-between; background:rgba(255,255,255,0.04); padding:8px 12px; border-radius:6px;"><span>📁 <b>${f.name}</b> (${mb} MB)</span> ${dlBtn}</li>`;
           }).join('');
 
           resBox.innerHTML = `
-            <div style="font-weight: 700; margin-bottom: 6px;">🎉 打包归档成功！</div>
-            <div style="font-size: 12px; margin-bottom: 6px;">已清理多余原始件，保留唯一已批改作业。</div>
-            <ul style="margin: 0; padding-left: 18px; font-size: 12px; line-height: 1.6;">${fileListHtml}</ul>
-            <div style="margin-top: 8px; font-size: 11px; opacity: 0.85;">保存在 outputs/ 目录下，可直接上传至 Moodle！</div>
+            <div style="font-weight: 700; margin-bottom: 6px; font-size: 14px; color: #34d399;">🎉 打包归档成功！</div>
+            <div style="font-size: 12px; margin-bottom: 8px; color: #e2e8f0;">已根据配置压缩完成，严格保证单个 ZIP 小于 100MB，完全适配 Moodle 上传限制。</div>
+            <ul style="margin: 0; padding-left: 0; list-style: none; font-size: 12px; line-height: 1.6;">${fileListHtml}</ul>
+            <div style="margin-top: 10px; font-size: 11px; opacity: 0.85; color: #94a3b8;">已同时保存在 outputs/ 目录与作业根目录，可直接点击上方按钮下载或上传至 Moodle！</div>
           `;
           resBox.style.display = 'block';
-          showToast('✅ 批改作业清理与打包完成！');
+          showToast('✅ 批改作业压缩与打包完成！');
         } else {
           showToast(`❌ 打包失败: ${data.detail || '未知错误'}`, true);
         }
@@ -3901,12 +4559,98 @@
         showToast(`❌ 出错: ${e.message}`, true);
       } finally {
         btn.disabled = false;
-        btn.innerText = '🚀 开始清理并打包';
+        btn.innerText = '🚀 开始一键打包已改作业 (<100MB)';
       }
+    }
+
+    // Archive & Cleanup Modal
+    function openArchiveCleanModal() {
+      const resBox = document.getElementById('archiveCleanResultBox');
+      if (resBox) resBox.style.display = 'none';
+      document.getElementById('archiveCleanModal').classList.add('active');
+    }
+    function closeArchiveCleanModal(e) {
+      if (e && e.target && e.target !== e.currentTarget) return;
+      document.getElementById('archiveCleanModal').classList.remove('active');
+    }
+    async function executeArchiveCleanup() {
+      const deleteOrig = document.getElementById('cleanDeleteOriginalsToggle') ? document.getElementById('cleanDeleteOriginalsToggle').checked : true;
+      const deleteUngraded = document.getElementById('cleanUngradedFoldersToggle') ? document.getElementById('cleanUngradedFoldersToggle').checked : true;
+      const cleanAll = document.getElementById('cleanAllAssignmentsToggle') ? document.getElementById('cleanAllAssignmentsToggle').checked : true;
+      const btn = document.getElementById('startArchiveCleanBtn');
+      const resBox = document.getElementById('archiveCleanResultBox');
+
+      btn.disabled = true;
+      btn.innerText = '⏳ 正在安全归档与释放空间...';
+      resBox.style.display = 'none';
+
+      try {
+        const res = await fetch('/api/archive-cleanup', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            delete_originals_in_graded: deleteOrig,
+            delete_ungraded_folders: deleteUngraded,
+            clean_all_assignments: cleanAll,
+            dry_run: false
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          const gb = data.total_saved_gb;
+          const mb = data.total_saved_mb;
+          let detailsHtml = (data.results || []).map(r => {
+            const savedStr = r.total_saved_gb > 0 ? `${r.total_saved_gb} GB` : `${r.total_saved_mb} MB`;
+            return `<li>📂 <b>${r.assignment_slug.toUpperCase()}</b>: 释放 ${savedStr} (已清理 ${r.removed_originals_count} 份重复原件, ${r.removed_ungraded_count} 个未批改多余文件夹)</li>`;
+          }).join('');
+
+          resBox.innerHTML = `
+            <div style="font-weight: 700; margin-bottom: 6px; font-size: 14px;">🎉 归档备份与瘦身清理完成！</div>
+            <div style="font-size: 12px; margin-bottom: 8px;">共释放磁盘空间：<b>${gb > 0 ? gb + ' GB' : mb + ' MB'}</b>。</div>
+            <ul style="margin: 0; padding-left: 18px; font-size: 11.5px; line-height: 1.6;">${detailsHtml}</ul>
+            <div style="margin-top: 8px; font-size: 11px; opacity: 0.9;">核心 grades_data.json 与 &lt;100MB 最终输出 ZIP 均已完整备份保留！</div>
+          `;
+          resBox.style.display = 'block';
+          showToast(`✅ 瘦身清理完成，已释放 ${gb > 0 ? gb + ' GB' : mb + ' MB'} 空间！`);
+        } else {
+          showToast(`❌ 清理失败: ${data.detail || '未知错误'}`, true);
+        }
+      } catch (e) {
+        showToast(`❌ 出错: ${e.message}`, true);
+      } finally {
+        btn.disabled = false;
+        btn.innerText = '🧹 开始归档并瘦身清理';
+      }
+    }
+
+    function getFirstUngradedNo() {
+      if (!students || !students.length) return 1;
+      for (let i = 0; i < students.length; i++) {
+        const s = students[i];
+        const hasScore = s.has_score || (s.grade !== null && s.grade !== undefined && s.grade !== '');
+        if (!hasScore && s.has_submission) {
+          return i + 1;
+        }
+      }
+      return 1;
     }
 
     // Batch AI Modal
     function openBatchAiModal() {
+      const firstUngraded = getFirstUngradedNo();
+      const bStart = document.getElementById('batchAiStartInput');
+      const bEnd = document.getElementById('batchAiEndInput');
+      if (bStart && (!bStart.value || bStart.value === '12')) {
+        bStart.value = firstUngraded;
+      }
+      if (bEnd && (!bEnd.value || bEnd.value === '235')) {
+        bEnd.value = students.length || 436;
+      }
+      const hint = document.getElementById('batchAiRangeHint');
+      if (hint && bStart && bEnd) {
+        hint.innerText = `(默认: 第 ${bStart.value || firstUngraded} ~ ${bEnd.value || students.length} 份)`;
+      }
+
       document.getElementById('batchAiModal').classList.add('active');
       const refBox = document.getElementById('batchAiRefStatusBox');
       if (refBox && serverConfig) {
@@ -3933,7 +4677,7 @@
             </div>
             <div style="font-size:11.5px; margin-top:4px; color:#fecaca; line-height:1.5;">
               AI 将退化为<strong>无参考纯数学推导自检模式</strong>。<br>
-              建议先将标准答案（如 <code>Assignment2Solution.pdf</code>）放入作业目录后再启动。
+              建议先将标准答案放入作业目录后再启动。
             </div>
           `;
         }
@@ -3943,23 +4687,135 @@
     function closeBatchAiModal() {
       document.getElementById('batchAiModal').classList.remove('active');
     }
+
+    // AutoPilot Modal
+    function openAutoPilotModal() {
+      const firstUngraded = getFirstUngradedNo();
+      const apStart = document.getElementById('autoPilotStartInput');
+      const apEnd = document.getElementById('autoPilotEndInput');
+      const forceCheck = document.getElementById('autoPilotForceCheck');
+      if (apStart && (!apStart.value || apStart.value === '12')) {
+        apStart.value = firstUngraded;
+      }
+      if (apEnd && (!apEnd.value || apEnd.value === '235')) {
+        apEnd.value = students.length || 436;
+      }
+      if (forceCheck) {
+        forceCheck.checked = false; // Default unchecked: automatically skip already graded assignments!
+      }
+      const hint = document.getElementById('autoPilotRangeHint');
+      if (hint && apStart && apEnd) {
+        hint.innerText = `(默认: 第 ${apStart.value || firstUngraded} ~ ${apEnd.value || students.length} 份)`;
+      }
+
+      // Render existing doubts from students list
+      const doubtStudents = students.filter(s => s.autopilot_review && s.autopilot_review.status === 'DOUBT_SKIPPED');
+      const dContainer = document.getElementById('autoPilotDoubtContainer');
+      const dCount = document.getElementById('autoPilotDoubtCount');
+      const dList = document.getElementById('autoPilotDoubtList');
+      if (dContainer && dList && dCount) {
+        if (doubtStudents.length > 0) {
+          dContainer.style.display = 'block';
+          dCount.innerText = doubtStudents.length;
+          dList.innerHTML = doubtStudents.map(ds => {
+            const reasons = (ds.autopilot_review.reasons || [ds.autopilot_review.reason_summary || '存疑']).join('; ');
+            return `
+              <div onclick="jumpToStudentFromDoubt(${ds.index})" style="display:flex; justify-content:space-between; align-items:center; background:rgba(0,0,0,0.3); padding:4px 8px; border-radius:4px; cursor:pointer;" title="点击跳转人工审核">
+                <span style="color:#fff; font-weight:600; font-size:12px;">#${ds.index + 1} ${ds.name}</span>
+                <span style="color:#fde047; font-size:11px; max-width:280px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${reasons}</span>
+              </div>
+            `;
+          }).join('');
+        } else {
+          dContainer.style.display = 'none';
+        }
+      }
+
+      document.getElementById('autoPilotModal').classList.add('active');
+    }
+
+    function jumpToStudentFromDoubt(idx) {
+      closeAutoPilotModal();
+      currentIndex = idx;
+      loadCurrentStudent();
+    }
+
+    function closeAutoPilotModal() {
+      document.getElementById('autoPilotModal').classList.remove('active');
+    }
+
     let bgPollTimer = null;
 
+    function applyBatchPreset(val) {
+      const bStart = document.getElementById('batchAiStartInput');
+      const bEnd = document.getElementById('batchAiEndInput');
+      const firstUngraded = getFirstUngradedNo();
+      const curNo = (bStart && bStart.value) ? parseInt(bStart.value, 10) : firstUngraded;
+
+      let targetVal = students.length || 436;
+      if (val === '235') {
+        targetVal = Math.min(students.length || 436, 235);
+      } else if (val === '+25') {
+        targetVal = Math.min(students.length, curNo + 24);
+      } else if (val === '+50') {
+        targetVal = Math.min(students.length, curNo + 49);
+      } else if (val === '+100') {
+        targetVal = Math.min(students.length, curNo + 99);
+      } else if (val === 'all') {
+        targetVal = students.length;
+      }
+
+      if (bEnd) bEnd.value = targetVal;
+      showToast(`🎯 已将批量预判目标设置为第 ${targetVal} 份`);
+    }
+
+    function applyAutoPilotPreset(val) {
+      const apStart = document.getElementById('autoPilotStartInput');
+      const apEnd = document.getElementById('autoPilotEndInput');
+      const firstUngraded = getFirstUngradedNo();
+      const startVal = (apStart && apStart.value) ? parseInt(apStart.value, 10) : firstUngraded;
+
+      let targetStart = startVal;
+      let targetEnd = students.length || 436;
+
+      if (val === 'all') {
+        targetStart = firstUngraded;
+        targetEnd = students.length;
+      } else if (val === '+25') {
+        targetEnd = Math.min(students.length, targetStart + 24);
+      } else if (val === '+50') {
+        targetEnd = Math.min(students.length, targetStart + 49);
+      } else if (val === '+100') {
+        targetEnd = Math.min(students.length, targetStart + 99);
+      } else if (val === '235') {
+        targetEnd = Math.min(students.length, 235);
+      }
+
+      if (apStart) apStart.value = targetStart;
+      if (apEnd) apEnd.value = targetEnd;
+      showToast(`🎯 已将 AutoPilot 目标设置为: 第 ${targetStart} ~ ${targetEnd} 份`);
+    }
+
     async function startBatchAi() {
-      const count = parseInt(document.getElementById('batchAiCountSelect').value, 10);
+      const firstUngraded = getFirstUngradedNo();
+      const startVal = document.getElementById('batchAiStartInput') ? document.getElementById('batchAiStartInput').value : '';
+      const startNo = startVal ? parseInt(startVal, 10) : firstUngraded;
+      const endVal = document.getElementById('batchAiEndInput') ? document.getElementById('batchAiEndInput').value : '';
+      const endNo = endVal ? parseInt(endVal, 10) : (students.length || 436);
       const force = document.getElementById('batchAiForceCheck') ? document.getElementById('batchAiForceCheck').checked : false;
       const modelSelect = document.getElementById('batchAiModelSelect');
       const activeModel = modelSelect ? modelSelect.value : ((serverConfig && serverConfig.default_model) || 'gemini-3.5-flash');
 
       closeBatchAiModal();
-      showToast(`🚀 已在后台启动 [${activeModel}] 极速预评，绝不卡顿，您可正常批改！`);
+      showToast(`⚡ 已在后台启动 [${activeModel}] 预判第 ${startNo} ~ ${endNo} 份作业！`);
 
       try {
         const res = await fetch('/api/ai-batch-start', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ 
-            limit: count > 0 ? count : null, 
+          body: JSON.stringify({
+            start_student_no: startNo,
+            end_student_no: endNo,
             force: force,
             model: activeModel
           })
@@ -4008,9 +4864,143 @@
       try {
         const res = await fetch('/api/ai-batch-stop', { method: 'POST' });
         const data = await res.json();
-        showToast(data.message || '已发送停止请求');
+        showToast(data.message || '已发送停止预评请求');
+        setTimeout(checkBgStatus, 500);
       } catch (e) {
-        showToast('停止请求失败: ' + e.message, true);
+        showToast('停止预评请求失败: ' + e.message, true);
+      }
+    }
+
+    async function promptResetGrades() {
+      const firstUngraded = getFirstUngradedNo();
+      const defaultStart = firstUngraded > 1 ? firstUngraded : 12;
+      const input = prompt(
+        `请输入要开始重置清空成绩与盖章的起始序号（数字 1 ~ ${students.length}）：\n\n注意：该序号之前的所有学生成绩将严格完好保留，不受任何影响！`,
+        String(defaultStart)
+      );
+      if (!input) return;
+      const startNo = parseInt(input.trim(), 10);
+      if (isNaN(startNo) || startNo < 1 || startNo > students.length) {
+        alert('请输入有效的学生序号！');
+        return;
+      }
+      if (!confirm(`⚠️ 确定要清空第 ${startNo} 份及以后的全部成绩与批注盖章吗？\n\n前 ${startNo - 1} 份学生的成绩将得到严格保护与保留。`)) {
+        return;
+      }
+
+      try {
+        const res = await fetch('/api/reset-grades-from', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ start_student_no: startNo })
+        });
+        const data = await res.json();
+        if (data.success) {
+          showToast(`✅ ${data.message}`);
+          await fetchStudents();
+          await fetchStats();
+          loadCurrentStudent();
+          const modal = document.getElementById('studentListModal');
+          if (modal && modal.classList.contains('active') && typeof renderModalList === 'function') {
+            renderModalList();
+          }
+        } else {
+          showToast('❌ 重置失败: ' + (data.detail || '未知错误'), true);
+        }
+      } catch (e) {
+        showToast('❌ 请求出错: ' + e.message, true);
+      }
+    }
+
+    async function startAutoPilotUI() {
+      const firstUngraded = getFirstUngradedNo();
+      const startVal = document.getElementById('autoPilotStartInput') ? document.getElementById('autoPilotStartInput').value : '';
+      const startNo = startVal ? parseInt(startVal, 10) : firstUngraded;
+      const endVal = document.getElementById('autoPilotEndInput') ? document.getElementById('autoPilotEndInput').value : '';
+      const endNo = endVal ? parseInt(endVal, 10) : (students.length || 436);
+      const modelSelect = document.getElementById('autoPilotModelSelect');
+      const activeModel = modelSelect ? modelSelect.value : 'gemini-3.7-flash';
+      const forceCheck = document.getElementById('autoPilotForceCheck');
+      const force = forceCheck ? forceCheck.checked : false; // DEFAULT FALSE: SKIP GRADED!
+
+      closeAutoPilotModal();
+      const skipLabel = force ? '⚠️ 覆盖已有成绩' : '✨ 自动跳过已批改';
+      showToast(`🤖 AutoPilot 巡航启动！范围: 第 ${startNo} ~ ${endNo} 份 (${skipLabel})，[${activeModel}] 错题深度仲裁中...`);
+
+      try {
+        const res = await fetch('/api/autopilot/start', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            start_student_no: startNo,
+            end_student_no: endNo,
+            model: activeModel,
+            force: force
+          })
+        });
+        const data = await res.json();
+        if (data.success) {
+          startBgStatusPolling();
+        } else {
+          showToast('❌ 启动失败: ' + (data.detail || '未知错误'), true);
+        }
+      } catch (e) {
+        showToast('❌ 请求出错: ' + e.message, true);
+      }
+    }
+
+    async function triggerArbitrateCurrent() {
+      const s = students[currentIndex];
+      if (!s) return;
+      if (!s.has_submission) {
+        showToast('该学生未提交作业，无法代判', true);
+        return;
+      }
+      const btn = document.getElementById('btnArbitrateCurrent');
+      const btnText = document.getElementById('arbitrateBtnText');
+      if (btn) btn.disabled = true;
+      if (btnText) btnText.innerHTML = '<span class="spinner" style="width:11px;height:11px;border-width:2px;"></span> 3.7仲裁代判中...';
+
+      showToast(`🤖 [Gemini 3.7] 正在对 ${s.name} (#${currentIndex + 1}) 进行全套深度错题仲裁与自动盖章代判...`);
+
+      try {
+        const res = await fetch(`/api/students/${s.id}/arbitrate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'gemini-3.7-flash' })
+        });
+        const data = await res.json();
+        if (data.success) {
+          students[currentIndex] = data.student;
+          const rejCount = data.rejected_errors ? data.rejected_errors.length : 0;
+          const accCount = data.accepted_errors ? data.accepted_errors.length : 0;
+          let toastMsg = `🎉 [Gemini 3.7 代判完成] 最终评级: ${data.grade}! `;
+          if (rejCount > 0) toastMsg += `(驳回初评误判: ${rejCount} 处, 确认扣分: ${accCount} 处)`;
+          else toastMsg += `(确认扣分: ${accCount} 处)`;
+          showToast(toastMsg);
+
+          await fetchStudents();
+          await fetchStats();
+          loadCurrentStudent();
+        } else {
+          showToast(`代判失败: ${data.detail || '未知错误'}`, true);
+        }
+      } catch (e) {
+        showToast(`代判出错: ${e.message}`, true);
+      } finally {
+        if (btn) btn.disabled = false;
+        if (btnText) btnText.innerText = '🤖 3.7代判本份';
+      }
+    }
+
+    async function stopAutoPilotUI() {
+      try {
+        const res = await fetch('/api/autopilot/stop', { method: 'POST' });
+        const data = await res.json();
+        showToast(data.message || '已停止 AutoPilot 巡航');
+        setTimeout(checkBgStatus, 500);
+      } catch (e) {
+        showToast('停止巡航请求失败: ' + e.message, true);
       }
     }
 
@@ -4022,59 +5012,127 @@
 
     async function checkBgStatus() {
       try {
-        const res = await fetch('/api/ai-batch-status');
-        const st = await res.json();
-        const aiRunningPill = document.getElementById('aiRunningPill');
-        const aiRunningCurrent = document.getElementById('aiRunningCurrent');
+        const batchPill = document.getElementById('batchAiRunningPill');
+        const batchCurrent = document.getElementById('batchAiRunningCurrent');
+        const apPill = document.getElementById('autoPilotRunningPill');
+        const apCurrent = document.getElementById('autoPilotRunningCurrent');
 
-        if (st.is_running) {
-          if (aiRunningPill) {
-            aiRunningPill.style.display = 'inline-flex';
-            if (aiRunningCurrent) {
-              const info = st.status_detail || (st.current_student_name ? `分析中: ${st.current_student_name}` : '');
-              aiRunningCurrent.innerText = `[${st.current}/${st.total}] ${info}`;
-              aiRunningCurrent.title = info;
+        let isAnyRunning = false;
+
+        // 1. Check AutoPilot status
+        try {
+          const apRes = await fetch('/api/autopilot/status');
+          const apSt = await apRes.json();
+          if (apSt && apSt.is_running) {
+            isAnyRunning = true;
+            if (apPill) {
+              apPill.style.display = 'inline-flex';
+              if (apCurrent) {
+                apCurrent.innerText = `[🤖巡航] ${apSt.status_detail}`;
+                apCurrent.title = `已自动采纳: ${apSt.auto_accepted_count} | 存疑: ${apSt.doubt_count} | 跳过: ${apSt.skipped_count}`;
+              }
+            }
+
+            // Real-time UI synchronization: refresh student data, badges, and stamped PDFs
+            if (typeof window.lastAutoPilotCount === 'undefined') window.lastAutoPilotCount = -1;
+            if (typeof window.lastAutoPilotStudent === 'undefined') window.lastAutoPilotStudent = '';
+
+            const countChanged = apSt.auto_accepted_count !== window.lastAutoPilotCount;
+            const studentChanged = apSt.current_student_id !== window.lastAutoPilotStudent;
+
+            if (countChanged || studentChanged) {
+              window.lastAutoPilotCount = apSt.auto_accepted_count;
+              window.lastAutoPilotStudent = apSt.current_student_id;
+
+              await fetchStudents();
+
+              // If currently active student in viewer is graded/stamped, refresh viewer and badge
+              const cur = students[currentIndex];
+              if (cur) {
+                if (cur.id === apSt.current_student_id || (!cur.grade && countChanged)) {
+                  const sRes = await fetch(`/api/students/${cur.id}`);
+                  const freshS = await sRes.json();
+                  if (freshS) {
+                    students[currentIndex] = freshS;
+                    if (freshS.stamped && (!cur.stamped || freshS.grade !== cur.grade)) {
+                      loadCurrentStudent();
+                    } else if (typeof updateGradeBadge === 'function') {
+                      updateGradeBadge(freshS);
+                    }
+                  }
+                }
+              }
+
+              // If modal student list is open, refresh it dynamically
+              const modal = document.getElementById('studentListModal');
+              if (modal && modal.classList.contains('active') && typeof renderModalList === 'function') {
+                renderModalList();
+              }
+            }
+          } else {
+            if (apPill && apPill.style.display !== 'none') {
+              apPill.style.display = 'none';
             }
           }
+        } catch (ape) { }
 
-          // Dynamically refresh progress stats
+        // 2. Check Batch AI status
+        try {
+          const res = await fetch('/api/ai-batch-status');
+          const st = await res.json();
+
+          if (st && st.is_running) {
+            isAnyRunning = true;
+            if (batchPill) {
+              batchPill.style.display = 'inline-flex';
+              if (batchCurrent) {
+                const info = st.status_detail || (st.current_student_name ? `分析中: ${st.current_student_name}` : '');
+                batchCurrent.innerText = `[⚡预评 ${st.current}/${st.total}] ${info}`;
+                batchCurrent.title = info;
+              }
+            }
+
+            // If current student on screen doesn't have ai_suggestion yet or was just evaluated, silently update AI box
+            const cur = students[currentIndex];
+            if (cur) {
+              if (!cur.ai_suggestion || cur.id === st.current_student_id) {
+                const sRes = await fetch(`/api/students/${cur.id}`);
+                const freshS = await sRes.json();
+                if (freshS && freshS.ai_suggestion && (!cur.ai_suggestion || JSON.stringify(cur.ai_suggestion) !== JSON.stringify(freshS.ai_suggestion))) {
+                  cur.ai_suggestion = freshS.ai_suggestion;
+                  renderAiCard(freshS.ai_suggestion);
+                }
+              }
+            }
+
+            // Silently sync global students array when background batch count advances
+            if (typeof window.lastCompletedBatchCount === 'undefined') window.lastCompletedBatchCount = 0;
+            if (st.current !== window.lastCompletedBatchCount) {
+              window.lastCompletedBatchCount = st.current;
+              fetchStudents();
+            }
+          } else {
+            if (batchPill && batchPill.style.display !== 'none') {
+              batchPill.style.display = 'none';
+              if (st && st.fail_count > 0) {
+                showToast(`⚠️ 后台AI预评结束: 成功 ${st.success_count} 份，剩余 ${st.fail_count} 份未成功`, true);
+              } else if (st && st.success_count > 0) {
+                showToast(`🎉 后台AI预评完成！全部成功预评 ${st.success_count} 份作业！`);
+              }
+              await fetchStudents();
+              await fetchStats();
+              loadCurrentStudent();
+            }
+          }
+        } catch (be) { }
+
+        // Dynamically refresh progress stats if any job is active
+        if (isAnyRunning) {
           fetchStats();
-
           if (!bgPollTimer) {
             bgPollTimer = setInterval(checkBgStatus, 2000);
           }
-
-          // If current student on screen doesn't have ai_suggestion yet or was just evaluated, silently update AI box
-          const cur = students[currentIndex];
-          if (cur) {
-            if (!cur.ai_suggestion || cur.id === st.current_student_id) {
-              const sRes = await fetch(`/api/students/${cur.id}`);
-              const freshS = await sRes.json();
-              if (freshS && freshS.ai_suggestion && (!cur.ai_suggestion || JSON.stringify(cur.ai_suggestion) !== JSON.stringify(freshS.ai_suggestion))) {
-                cur.ai_suggestion = freshS.ai_suggestion;
-                renderAiCard(freshS.ai_suggestion);
-              }
-            }
-          }
-
-          // Silently sync global students array when background batch count advances
-          if (typeof window.lastCompletedBatchCount === 'undefined') window.lastCompletedBatchCount = 0;
-          if (st.current !== window.lastCompletedBatchCount) {
-            window.lastCompletedBatchCount = st.current;
-            fetchStudents();
-          }
         } else {
-          if (aiRunningPill && aiRunningPill.style.display !== 'none') {
-            aiRunningPill.style.display = 'none';
-            if (st.fail_count > 0) {
-              showToast(`⚠️ 后台AI预评结束: 成功 ${st.success_count} 份，剩余 ${st.fail_count} 份未成功（可点击菜单【重试未成功项】）`, true);
-            } else if (st.success_count > 0) {
-              showToast(`🎉 后台AI预评完成！全部成功预评 ${st.success_count} 份作业！`);
-            }
-            await fetchStudents();
-            await fetchStats();
-            loadCurrentStudent();
-          }
           if (bgPollTimer) {
             clearInterval(bgPollTimer);
             bgPollTimer = null;
@@ -4279,8 +5337,10 @@
       const scored = students.filter(studentHasScore).length;
       const pdfs = students.filter(studentHasPdf).length;
       const gap = students.filter(s => studentHasScore(s) && s.has_submission && !studentHasPdf(s)).length;
+      const doubts = students.filter(s => s.autopilot_review && s.autopilot_review.status === 'DOUBT_SKIPPED').length;
+      const autoDone = students.filter(s => s.autopilot_review && s.autopilot_review.status === 'ACCEPTED').length;
       if (summary) {
-        summary.innerText = `有分数 ${scored} 人 · 有批注 PDF ${pdfs} 人 · 有分数但还没有批注 PDF ${gap} 人`;
+        summary.innerText = `有分数 ${scored} 人 · 有批注 PDF ${pdfs} 人 · ⚠️ 巡航存疑 ${doubts} 人 · 🤖 巡航完成 ${autoDone} 人 · 缺批注PDF ${gap} 人`;
       }
 
       let filtered = students.filter(s => {
@@ -4288,6 +5348,8 @@
         if (subclassFilter !== 'all' && s.subclass !== subclassFilter) return false;
         if (filter === 'pending' && (studentHasScore(s) || !s.has_submission)) return false;
         if (filter === 'graded' && !studentHasScore(s)) return false;
+        if (filter === 'doubt' && !(s.autopilot_review && s.autopilot_review.status === 'DOUBT_SKIPPED')) return false;
+        if (filter === 'autopilot' && !(s.autopilot_review && s.autopilot_review.status === 'ACCEPTED')) return false;
         if (filter === 'score_only' && !(studentHasScore(s) && s.has_submission && !studentHasPdf(s))) return false;
         if (filter === 'stamped' && !studentHasPdf(s)) return false;
         if (filter === 'unsubmitted' && s.has_submission) return false;
@@ -4307,13 +5369,32 @@
         const scoreBit = studentHasScore(s)
           ? `<span style="color:#34d399; font-weight:700;">${s.grade} (${s.score}分)</span>`
           : (s.has_submission
-              ? '<span style="color:#94a3b8;">无分数</span>'
-              : '<span style="color:#f87171;">未交</span>');
-        const pdfBit = s.has_submission
-          ? (studentHasPdf(s)
-              ? '<span style="color:#38bdf8;">有批注PDF</span>'
-              : '<span style="color:#fbbf24;">无批注PDF</span>')
-          : '<span style="color:#64748b;">无作业</span>';
+            ? '<span style="color:#94a3b8;">待打分</span>'
+            : '<span style="color:#f87171;">未交</span>');
+        
+        let pdfBit = '';
+        if (s.is_locked || s.is_archived) {
+          pdfBit = '<span style="background:rgba(16,185,129,0.18); color:#34d399; border:1px solid rgba(16,185,129,0.35); padding:1px 7px; border-radius:4px; font-size:11px; font-weight:600;">🔒 已归档(有批注)</span>';
+        } else if (s.has_submission) {
+          pdfBit = studentHasPdf(s)
+            ? '<span style="color:#38bdf8;">有批注PDF</span>'
+            : '<span style="color:#fbbf24;">原始PDF(待批)</span>';
+        } else if (studentHasScore(s)) {
+          pdfBit = '<span style="color:#f87171;">未交(0分)</span>';
+        } else {
+          pdfBit = '<span style="color:#64748b;">未提交</span>';
+        }
+
+        let autoTag = '';
+        if (s.autopilot_review) {
+          if (s.autopilot_review.status === 'DOUBT_SKIPPED') {
+            const rTitle = (s.autopilot_review.reasons || []).join('; ') || s.autopilot_review.reason_summary || '存疑留审';
+            autoTag = `<span style="background:rgba(245,158,11,0.2); color:#fbbf24; border:1px solid rgba(245,158,11,0.4); padding:2px 6px; border-radius:4px; font-size:11px;" title="存疑原因: ${rTitle}">⚠️ 存疑留审</span>`;
+          } else if (s.autopilot_review.status === 'ACCEPTED') {
+            autoTag = `<span style="background:rgba(2,132,199,0.2); color:#38bdf8; border:1px solid rgba(56,189,248,0.4); padding:2px 6px; border-radius:4px; font-size:11px;" title="3.7 巡航已审阅盖章">🤖 巡航已批</span>`;
+          }
+        }
+
         const regradeBtn = s.has_submission
           ? `<button class="btn" style="padding: 4px 8px; font-size: 12px;" onclick="event.stopPropagation(); startRegrade(${s.index})">重新批改</button>`
           : '';
@@ -4323,7 +5404,8 @@
             <strong>${s.name}</strong>
             <span style="font-size: 12px; color: var(--text-muted); margin-left: 8px;">${s.uni_no || ''} (${s.subclass || '-'}班)</span>
           </div>
-          <div style="display: flex; align-items: center; gap: 12px; font-size: 12.5px; margin-left: 16px;">
+          <div style="display: flex; align-items: center; gap: 10px; font-size: 12px; margin-left: 16px;">
+            ${autoTag}
             ${scoreBit}
             ${pdfBit}
             ${regradeBtn}
@@ -4348,4 +5430,5 @@
     window.onload = init;
   </script>
 </body>
+
 </html>

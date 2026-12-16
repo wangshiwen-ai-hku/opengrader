@@ -25,7 +25,7 @@ def get_work_dir() -> Path:
     # Check cwd
     cwd = Path.cwd().resolve()
     try:
-        if any(p.is_dir() and p.name.endswith("_assignsubmission_file") for p in cwd.iterdir()):
+        if any(("_assignsubmission_file" in p.name) for p in cwd.iterdir()):
             return cwd
         if any(p.name.endswith(".xlsx") and not p.name.startswith("~$") and "backup" not in p.name.lower() for p in cwd.iterdir()):
             return cwd
@@ -35,7 +35,7 @@ def get_work_dir() -> Path:
     # Check cwd parent
     try:
         parent = cwd.parent
-        if any(p.is_dir() and p.name.endswith("_assignsubmission_file") for p in parent.iterdir()):
+        if any(("_assignsubmission_file" in p.name) for p in parent.iterdir()):
             return parent
         if any(p.name.endswith(".xlsx") and not p.name.startswith("~$") and "backup" not in p.name.lower() for p in parent.iterdir()):
             return parent
@@ -45,7 +45,7 @@ def get_work_dir() -> Path:
     # Check PACKAGE_DIR parent
     try:
         pkg_parent = PACKAGE_DIR.parent.parent
-        if any(p.is_dir() and p.name.endswith("_assignsubmission_file") for p in pkg_parent.iterdir()):
+        if any(("_assignsubmission_file" in p.name) for p in pkg_parent.iterdir()):
             return pkg_parent
     except Exception:
         pass
@@ -99,14 +99,14 @@ def find_solution_pdf(work_dir: Path) -> Path:
 
     assign_name = os.environ.get("ASSIGNMENT_NAME", "Assignment 2").lower()
     assign_num = "".join(c for c in assign_name if c.isdigit()) or "2"
-    course_name = os.environ.get("COURSE_NAME", "MATH1009").lower()
-    course_code = "".join(c for c in course_name if c.isdigit()) or "1009"
+    course_name = os.environ.get("COURSE_NAME", "Course").lower()
+    course_code = "".join(c for c in course_name if c.isdigit()) or "course"
 
     import re
 
     # Priority 1: Match within work_dir
     for f in sorted(work_dir.glob("*.pdf")):
-        if f.name.startswith("."):
+        if f.name.startswith(".") or "_assignsubmission_file" in f.name:
             continue
         nm = f.stem.lower()
         if any(k in nm for k in ("sol", "ans", "key")):
@@ -135,15 +135,15 @@ def find_question_pdf(work_dir: Path) -> Path:
 
     assign_name = os.environ.get("ASSIGNMENT_NAME", "Assignment 2").lower()
     assign_num = "".join(c for c in assign_name if c.isdigit()) or "2"
-    course_name = os.environ.get("COURSE_NAME", "MATH1009").lower()
-    course_code = "".join(c for c in course_name if c.isdigit()) or "1009"
+    course_name = os.environ.get("COURSE_NAME", "Course").lower()
+    course_code = "".join(c for c in course_name if c.isdigit()) or "course"
     sol_name = find_solution_pdf(work_dir).name.lower()
 
     import re
 
     # Priority 1: Match within work_dir
     for f in sorted(work_dir.glob("*.pdf")):
-        if f.name.startswith(".") or f.name.lower() == sol_name:
+        if f.name.startswith(".") or "_assignsubmission_file" in f.name or f.name.lower() == sol_name:
             continue
         nm = f.stem.lower()
         if not any(k in nm for k in ("sol", "ans", "key")) and any(k in nm for k in ("question", "assignment", "hw", "paper")):
@@ -173,8 +173,8 @@ QUESTIONS_PDF = get_question_pdf()
 
 
 # Course and Assignment Meta
-COURSE_NAME = os.environ.get("COURSE_NAME", "MATH1009")
-ASSIGNMENT_NAME = os.environ.get("ASSIGNMENT_NAME", "Assignment 2")
+COURSE_NAME = os.environ.get("COURSE_NAME", "Course")
+ASSIGNMENT_NAME = os.environ.get("ASSIGNMENT_NAME", "Assignment 1")
 
 # Sheet & Columns Config
 SHEET_NAME = os.environ.get("EXCEL_SHEET_NAME", "Assignment Score")
