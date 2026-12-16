@@ -3045,9 +3045,19 @@
       await fetchStudents();
       await fetchStats();
       if (students.length > 0) {
-        // Jump to first pending student
-        const firstPending = students.findIndex(s => s.grade === null && s.has_submission);
-        currentIndex = firstPending !== -1 ? firstPending : 0;
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('privacy') === '1') {
+          document.body.classList.add('privacy-mode');
+        }
+        const targetSid = params.get('student');
+        const targetIdx = targetSid ? students.findIndex(s => String(s.id) === targetSid) : -1;
+        if (targetIdx !== -1) {
+          currentIndex = targetIdx;
+        } else {
+          // Jump to first pending student
+          const firstPending = students.findIndex(s => s.grade === null && s.has_submission);
+          currentIndex = firstPending !== -1 ? firstPending : 0;
+        }
         loadCurrentStudent();
       }
 

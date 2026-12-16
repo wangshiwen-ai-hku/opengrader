@@ -13,6 +13,10 @@
 
 > 仓库地址：[https://github.com/wangshiwen-ai-hku/opengrader](https://github.com/wangshiwen-ai-hku/opengrader)
 
+<p align="center">
+  <img src="docs/assets/full.png" alt="OpenGrader 主工作台界面预览（A- 有对有错批改示例，已隐私脱敏）" width="100%">
+</p>
+
 ---
 
 ## 🌟 核心特性
@@ -109,6 +113,43 @@ python grade.py auto-zero
 # 成绩安全同步回写至 Excel 表格
 python grade.py sync
 ```
+
+---
+
+## 🖥️ 界面基本操作指南 & 功能图解
+
+1. **顶部工具栏（全局控制）**：
+   - **进度条与 `名单(L)`**：实时查看已确认/AI 预判进度，按快捷键 `L` 或点击按钮快速筛选「未打分 / 存疑 / 缺交」学生。
+   - **`登记列` 下拉框**：一键切换回写到 Excel 的目标作业列（如 `A1 Score`、`A5 Score` 等）。
+   - **`标准答案`**：随时弹出或对照本次作业的题卷与官方解答 PDF。
+   - **`⚡ 批量预判` / `🤖 巡航代批`**：后台并发调用 AI 完成批改与二次数学仲裁。
+   - **`💾 同步Excel` / `📦 一键打包` / `🧹 归档瘦身`**：将已批改成绩备份后写入 Excel，导出 `<100MB` 可直接上传 Moodle 的 ZIP，并清理冗余原件。
+2. **左侧卷面阅览区 & 实时公式批注**：
+   - 支持 **单列长图 / 双列并排** 切换、缩放与 **旋转 90°**（适配手机横拍）。
+   - 点击题号标签或卷面任意位置，即可打开 **Markdown + `$...$` LaTeX 实时渲染编辑器**，将错因批注精准放置到学生手写对应位置：
+   <p align="center">
+     <img src="docs/assets/comment.png" alt="Markdown 与 LaTeX 实时公式批注" width="90%">
+   </p>
+3. **右侧 AI 判卷、批量预判与 AutoPilot 巡航仲裁**：
+   - **批量 AI 预判**：在后台静默评阅全班手写答卷，提取每题正误（如 `Q1 ✓`、`Q3 ⚠`）与扣分建议，不自动改分或盖章：
+   <p align="center">
+     <img src="docs/assets/pregrade.png" alt="批量 AI 预判配置" width="80%">
+   </p>
+   - **AI 错因清单与单题深度仲裁**：每道扣分题均提供中英双语解析与建议英文批注，支持一键编辑放到卷面或调用高阶模型二次仲裁（驳回初评误判）：
+   <p align="center">
+     <img src="docs/assets/details.png" alt="AI 错因清单与深度仲裁" width="80%">
+   </p>
+   - **AutoPilot 全自动代批巡航**：自动对高置信度作业仲裁并盖章赋分，遇到低分、空白卷或存疑件自动跳过留审，点击名单即可直达复核：
+   <p align="center">
+     <img src="docs/assets/autopilot.png" alt="AutoPilot 巡航代批与存疑留审" width="80%">
+   </p>
+4. **一键导出 `<100MB` Moodle 反馈压缩包**：
+   - 采用流式压缩算法，自动跳过未批改及缺交文件夹，生成严格小于 100MB 的单文件 ZIP（或双卷分包 / 高清原图归档）：
+   <p align="center">
+     <img src="docs/assets/zip.png" alt="一键打包导出小于 100MB 的 ZIP" width="80%">
+   </p>
+5. **单键极速打分 & 隐私保护**：
+   - 支持键盘快捷键一键评级（`A+` ~ `D+`、`0` 分），勾选 **`⚡ 自动下一位`** 后自动加盖矢量印章并跳转下一位；右上角 **`⚙️ 更多`** 可一键开启隐私模糊打码。
 
 ---
 
